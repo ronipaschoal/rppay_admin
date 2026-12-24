@@ -78,5 +78,34 @@ void main() {
     await tester.tap(find.text('Menu lateral'));
     await tester.pumpAndSettle();
     expect(find.text('— Divisor —'), findsOneWidget);
+
+    // Simulador: na tela estreita do teste, abre pelo botão.
+    await tester.tap(find.byTooltip('Simular'));
+    await tester.pumpAndSettle();
+    expect(find.text('Simulador'), findsOneWidget);
+    expect(find.text('https://rppay.ronipaschoal.com.br'), findsOneWidget);
+    await tester.tap(find.text('Fechar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Simulador'), findsNothing);
+  });
+
+  testWidgets('em tela larga o simulador fica ao lado das listas', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      'session': jsonEncode({
+        'token': 'tok',
+        'expiresAt': '2099-01-01T00:00:00Z',
+      }),
+    });
+    await tester.pumpWidget(App(api: ApiClient(client: _api)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Simulador'), findsOneWidget);
+    expect(find.byTooltip('Simular'), findsNothing);
   });
 }

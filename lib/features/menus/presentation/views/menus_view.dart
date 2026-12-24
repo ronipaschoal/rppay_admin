@@ -4,6 +4,7 @@ import '../../../../core/constants/app_icons.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/widgets/crud_list_view.dart';
+import '../../../simulator/presentation/cubits/simulator_cubit.dart';
 import '../../data/repositories/menus_repository_impl.dart';
 import '../../domain/entities/menu_entity.dart';
 import '../cubits/menus_cubit.dart';
@@ -17,6 +18,7 @@ class MenusPage extends StatelessWidget {
     return BlocProvider(
       create: (context) => MenusCubit(
         repository: MenusRepositoryImpl(api: context.read<ApiClient>()),
+        onChanged: context.read<SimulatorCubit>().reload,
       )..load(),
       child: const MenusView(),
     );

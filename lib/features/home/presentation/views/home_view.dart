@@ -45,29 +45,36 @@ class HomeView extends StatelessWidget {
                     onPressed: () => context.read<AuthCubit>().logout(),
                   ),
                 ],
-                bottom: const TabBar(
-                  labelColor: Colors.white,
-                  unselectedLabelColor: Colors.white70,
-                  indicatorColor: Colors.white,
-                  tabs: [
-                    Tab(
-                      icon: Icon(Icons.call_to_action_outlined),
-                      text: 'Barra inferior',
-                    ),
-                    Tab(icon: Icon(Icons.menu_open), text: 'Menu lateral'),
-                  ],
-                ),
               ),
               body: Row(
                 children: [
                   Expanded(
-                    child: Center(
+                    child: Align(
+                      alignment: Alignment.topCenter,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
                           maxWidth: _listsMaxWidth,
                         ),
-                        child: const TabBarView(
-                          children: [MenusPage(), DrawerItemsPage()],
+                        child: const Column(
+                          children: [
+                            TabBar(
+                              tabs: [
+                                Tab(
+                                  icon: Icon(Icons.call_to_action_outlined),
+                                  text: 'Barra inferior',
+                                ),
+                                Tab(
+                                  icon: Icon(Icons.menu_open),
+                                  text: 'Menu lateral',
+                                ),
+                              ],
+                            ),
+                            Expanded(
+                              child: TabBarView(
+                                children: [MenusPage(), DrawerItemsPage()],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

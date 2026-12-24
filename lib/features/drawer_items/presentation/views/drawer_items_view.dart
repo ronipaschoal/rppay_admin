@@ -4,7 +4,6 @@ import '../../../../core/constants/app_icons.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/widgets/crud_list_view.dart';
-import '../../../simulator/presentation/cubits/simulator_cubit.dart';
 import '../../../../core/widgets/form_fields.dart';
 import '../../data/repositories/drawer_items_repository_impl.dart';
 import '../../domain/entities/drawer_item_entity.dart';
@@ -19,7 +18,6 @@ class DrawerItemsPage extends StatelessWidget {
     return BlocProvider(
       create: (context) => DrawerItemsCubit(
         repository: DrawerItemsRepositoryImpl(api: context.read<ApiClient>()),
-        onChanged: context.read<SimulatorCubit>().reload,
       )..load(),
       child: const DrawerItemsView(),
     );

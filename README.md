@@ -20,9 +20,15 @@ Publicado em `https://admin.rppay.ronipaschoal.com.br`.
 Itens desativados somem do app sem serem excluídos. O app carrega os menus
 ao abrir: as mudanças aparecem na próxima vez que ele for aberto.
 
+**Simulador:** o app publicado aparece numa moldura de celular ao lado das
+listas (em telas a partir de 1200px; abaixo disso, pelo botão "Simular" na
+barra do topo). Ele recarrega sozinho a cada mudança salva, então mostra o
+que os usuários já estão vendo. O endereço do app vem de
+`--dart-define=APP_URL=...` (padrão `https://rppay.ronipaschoal.com.br`).
+
 ## Arquitetura
 
-Mesma do `rppay`: Feature-First (`auth`, `menus`, `drawer_items`, `home`)
+Mesma do `rppay`: Feature-First (`auth`, `menus`, `drawer_items`, `simulator`, `home`)
 com Cubit. O CRUD comum fica em `lib/core/crud/` (`CrudRepository`,
 `ApiCrudRepository`, `CrudCubit`) e `lib/core/widgets/crud_list_view.dart`;
 cada feature define a entidade, o modelo JSON e o formulário.
@@ -39,6 +45,10 @@ Com a `rppay_api` rodando em `http://127.0.0.1:8000` e
 flutter run -d chrome --web-port 8081 \
   --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
+
+Para o simulador mostrar o app local (rodando, por exemplo, em
+`http://localhost:8082` contra a mesma API), acrescente
+`--dart-define=APP_URL=http://localhost:8082`.
 
 ## Deploy
 

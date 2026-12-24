@@ -74,12 +74,18 @@ void main() {
 
   late _FakeRepository repository;
 
+  late int changes;
+
   CrudCubit<_Item> build() => CrudCubit<_Item>(
     repository: repository,
     withActive: (item, active) => _Item(item.id, item.name, active: active),
+    onChanged: () => changes++,
   );
 
-  setUp(() => repository = _FakeRepository([a, b, c]));
+  setUp(() {
+    repository = _FakeRepository([a, b, c]);
+    changes = 0;
+  });
 
   group('CrudCubit', () {
     blocTest<CrudCubit<_Item>, CrudState<_Item>>(
@@ -173,5 +179,24 @@ void main() {
         ),
       ],
     );
+
+    test('onChanged roda só quando a API confirma a mudança', () async {
+      final cubit = build();
+      await cubit.load();
+      expect(changes, 0);
+
+      await cubit.save(const _Item(null, 'D'));
+      await cubit.setActive(a, false);
+      await cubit.delete(b);
+      await cubit.move(0, 1);
+      expect(changes, 4);
+
+      repository.error = Exception('offline');
+      await cubit.save(const _Item(null, 'E'));
+      await cubit.setActive(c, false);
+      await cubit.delete(c);
+      await cubit.move(0, 1);
+      expect(changes, 4);
+    });
   });
 }

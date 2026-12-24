@@ -11,15 +11,8 @@ class CrudCubit<T extends CrudEntity> extends Cubit<CrudState<T>> {
   /// Troca o `active` de um item (cada entidade sabe se copiar).
   final T Function(T item, bool active) withActive;
 
-  /// Chamado depois que a API confirma uma mudança (criar, editar,
-  /// ativar/desativar, excluir ou reordenar). O simulador usa para recarregar.
-  final void Function()? onChanged;
-
-  CrudCubit({
-    required this.repository,
-    required this.withActive,
-    this.onChanged,
-  }) : super(CrudInitialState<T>());
+  CrudCubit({required this.repository, required this.withActive})
+    : super(CrudInitialState<T>());
 
   int _errorId = 0;
 
@@ -53,7 +46,6 @@ class CrudCubit<T extends CrudEntity> extends Cubit<CrudState<T>> {
               : [...items.take(index), saved, ...items.skip(index + 1)],
         ),
       );
-      onChanged?.call();
       return null;
     } on ApiException catch (e) {
       return e;
@@ -85,7 +77,6 @@ class CrudCubit<T extends CrudEntity> extends Cubit<CrudState<T>> {
           await repository.reorder([for (final i in items) i.id!]),
         ),
       );
-      onChanged?.call();
     } catch (e) {
       _emitError(previous, 'Não foi possível reordenar: $e');
     }
@@ -102,7 +93,6 @@ class CrudCubit<T extends CrudEntity> extends Cubit<CrudState<T>> {
   Future<void> _run(Future<void> Function() action) async {
     try {
       await action();
-      onChanged?.call();
     } catch (e) {
       _emitError(_items, '$e');
     }

@@ -22,8 +22,8 @@ ao abrir: as mudanças aparecem na próxima vez que ele for aberto.
 
 **Simulador:** o app publicado aparece numa moldura de celular ao lado das
 listas (em telas a partir de 1200px; abaixo disso, pelo botão "Simular" na
-barra do topo). Ele recarrega sozinho a cada mudança salva, então mostra o
-que os usuários já estão vendo. O endereço do app vem de
+barra do topo). Ele só recarrega pelo botão de recarregar, e então mostra
+o que já está salvo, como os usuários veem. O endereço do app vem de
 `--dart-define=APP_URL=...` (padrão `https://rppay.ronipaschoal.com.br`).
 
 ## Arquitetura

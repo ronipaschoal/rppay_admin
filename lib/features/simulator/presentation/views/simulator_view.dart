@@ -6,8 +6,8 @@ import '../cubits/simulator_cubit.dart';
 import '../cubits/simulator_state.dart';
 import 'widgets/app_frame.dart';
 
-/// O app publicado dentro de uma moldura de celular, com botão de
-/// recarregar. Recarrega sozinho a cada mudança salva no admin.
+/// O app publicado dentro de uma moldura de celular. Só recarrega pelo
+/// botão "Recarregar", para não reiniciar o app no meio de uma navegação.
 class SimulatorView extends StatelessWidget {
   const SimulatorView({super.key});
 
@@ -88,7 +88,7 @@ class SimulatorView extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Mostra o app publicado, com o que já está salvo.',
+          'Toque em recarregar para ver as mudanças salvas.',
           style: Theme.of(
             context,
           ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),

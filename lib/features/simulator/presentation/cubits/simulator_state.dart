@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-/// [version] muda a cada mudança salva no admin: o simulador recria o app
+/// [version] muda a cada toque em "Recarregar": o simulador recria o app
 /// quando ela muda, e o app recarrega os menus da API.
 class SimulatorState extends Equatable {
   final int version;

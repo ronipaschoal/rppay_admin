@@ -88,7 +88,7 @@ InputDecoration fieldDecoration(String label, {String? error, String? hint}) {
     labelText: label,
     errorText: error,
     helperText: hint,
-    helperMaxLines: 2,
+    helperMaxLines: 3,
     border: const OutlineInputBorder(),
   );
 }

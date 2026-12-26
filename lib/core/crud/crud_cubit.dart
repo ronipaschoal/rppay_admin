@@ -4,7 +4,8 @@ import 'crud_repository.dart';
 import 'crud_state.dart';
 
 /// Lista, cria, edita, exclui, ativa/desativa e reordena itens de um
-/// [CrudRepository].
+/// [CrudRepository] (tudo em rascunho), e publica ou descarta o rascunho de
+/// cada item.
 class CrudCubit<T extends CrudEntity> extends Cubit<CrudState<T>> {
   final CrudRepository<T> repository;
 
@@ -58,10 +59,40 @@ class CrudCubit<T extends CrudEntity> extends Cubit<CrudState<T>> {
     () async => _replace(await repository.update(withActive(item, active))),
   );
 
+  /// Um item novo some da lista; um publicado continua nela, com exclusão
+  /// pendente (a lista é recarregada para mostrar isso).
   Future<void> delete(T item) => _run(() async {
     await repository.delete(item.id!);
-    emit(CrudSuccessState<T>(_items.where((i) => i.id != item.id).toList()));
+    if (item.status == DraftStatus.created) {
+      _remove(item.id!);
+    } else {
+      emit(CrudSuccessState<T>(await repository.list()));
+    }
   });
+
+  /// Publica o rascunho de [item]. Devolve `null` se publicou, ou o erro
+  /// (para o diálogo de publicação mostrar).
+  Future<ApiException?> publish(T item) async {
+    try {
+      final published = await repository.publish(item.id!);
+      published == null ? _remove(item.id!) : _replace(published);
+      return null;
+    } on ApiException catch (e) {
+      return e;
+    } catch (e) {
+      return ApiException('$e');
+    }
+  }
+
+  /// Descarta o rascunho de [item]: volta ao publicado, ou some se é novo.
+  Future<void> discard(T item) => _run(() async {
+    final published = await repository.discard(item.id!);
+    published == null ? _remove(item.id!) : _replace(published);
+  });
+
+  void _remove(int id) {
+    emit(CrudSuccessState<T>(_items.where((i) => i.id != id).toList()));
+  }
 
   /// Move o item de [oldIndex] para [newIndex] (índices já ajustados, como
   /// em `ReorderableListView.onReorderItem`). Mostra a nova ordem na hora e

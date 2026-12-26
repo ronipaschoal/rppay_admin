@@ -4,6 +4,7 @@ import '../../../../core/constants/app_icons.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/widgets/crud_list_view.dart';
+import '../../../../core/widgets/draft_diff.dart';
 import '../../data/repositories/menus_repository_impl.dart';
 import '../../domain/entities/menu_entity.dart';
 import '../cubits/menus_cubit.dart';
@@ -32,6 +33,22 @@ class MenusView extends StatelessWidget {
     MenuType.drawer: 'Abre o menu lateral',
   };
 
+  /// Campos comparados no diálogo de publicação.
+  static final diffFields = <DiffField<MenuEntity>>[
+    DiffField('Tipo', (menu) => typeLabels[menu.type]),
+    DiffField('Rótulo', (menu) => menu.label),
+    DiffField.icon('Ícone', (menu) => menu.icon),
+    DiffField(
+      'Página',
+      (menu) => menu.type == MenuType.page
+          ? AppRoutes.pages[menu.route] ?? menu.route
+          : null,
+    ),
+    DiffField('Url', (menu) => menu.type == MenuType.webview ? menu.url : null),
+    DiffField.position(),
+    DiffField.active(),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<MenusCubit>();
@@ -48,6 +65,7 @@ class MenusView extends StatelessWidget {
         MenuType.webview => '${typeLabels[menu.type]}: ${menu.url}',
         MenuType.drawer => typeLabels[menu.type],
       },
+      diffFields: diffFields,
       openForm: (context, menu) => showDialog<void>(
         context: context,
         builder: (_) => MenuFormDialog(cubit: cubit, initial: menu),

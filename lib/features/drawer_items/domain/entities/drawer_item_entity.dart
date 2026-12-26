@@ -55,6 +55,12 @@ class DrawerItemEntity extends CrudEntity {
   final String? actionValue;
   @override
   final bool active;
+  @override
+  final int position;
+  @override
+  final DraftStatus status;
+  @override
+  final DrawerItemEntity? published;
 
   const DrawerItemEntity({
     this.id,
@@ -65,6 +71,9 @@ class DrawerItemEntity extends CrudEntity {
     this.action,
     this.actionValue,
     this.active = true,
+    this.position = 0,
+    this.status = DraftStatus.published,
+    this.published,
   });
 
   DrawerItemEntity copyWith({bool? active}) => DrawerItemEntity(
@@ -76,5 +85,8 @@ class DrawerItemEntity extends CrudEntity {
     action: action,
     actionValue: actionValue,
     active: active ?? this.active,
+    position: position,
+    status: status,
+    published: published,
   );
 }

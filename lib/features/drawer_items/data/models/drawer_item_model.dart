@@ -1,3 +1,4 @@
+import '../../../../core/crud/crud_repository.dart';
 import '../../domain/entities/drawer_item_entity.dart';
 
 class DrawerItemModel extends DrawerItemEntity {
@@ -10,6 +11,9 @@ class DrawerItemModel extends DrawerItemEntity {
     super.action,
     super.actionValue,
     super.active,
+    super.position,
+    super.status,
+    super.published,
   });
 
   static final _actions = {
@@ -34,6 +38,13 @@ class DrawerItemModel extends DrawerItemEntity {
         action: _actions[json['action']],
         actionValue: json['actionValue'] as String?,
         active: active,
+        position: json['position'] is int ? json['position'] as int : 0,
+        status: DraftStatus.fromApi(json['status']),
+        // A versão publicada vem sem id: usa o do item.
+        published: switch (json['published']) {
+          final Map published => fromJson({...published, 'id': id}),
+          _ => null,
+        },
       );
     }
     return null;

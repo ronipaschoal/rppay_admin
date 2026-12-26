@@ -39,6 +39,9 @@ jobs:
         with:
           name: web-release
           path: ./build/web
+          # Mantém o web/.htaccess (HTTPS, headers de segurança) no artefato;
+          # o upload-artifact ignora arquivos ocultos por padrão.
+          include-hidden-files: true
 
   web-deploy:
     name: 🎉 Deploy

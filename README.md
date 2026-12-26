@@ -18,7 +18,7 @@ Currently, the project includes:
 * **Barra inferior** ("Bottom bar"): create, edit, delete, reorder (by dragging) and activate/deactivate menus of the app page, web page or "abre o menu lateral" ("opens the side menu") type.
 * **Menu lateral** ("Side menu"): the same for items, section titles and dividers. Each item has a text, an icon, a color and an action: open a tab, open a web page in the app, open a link outside the app, show a message or log out.
 * **Drafts and publishing:** every change (create, edit, delete, reorder, activate/deactivate) is a draft. The app only sees it after the item is published, item by item, from a dialog that shows the published version and the draft side by side (see [Drafts and publishing](#drafts-and-publishing)).
-* **Simulator:** the deployed app inside a phone frame, showing the draft or the published version.
+* **Simulator:** the deployed app (production or dev) inside a phone frame, showing the draft or the published version (see [Simulator](#simulator)).
 * API validation errors shown on the matching form field.
 * Webview urls (a "Página web" menu, or a side menu item that opens a web page in the app) checked before saving: they must be `https` and from a domain the app opens. The allowed domains are listed under the field.
 * `web/.htaccess` with HTTPS redirect and security headers (see [Security](#-security)).
@@ -46,7 +46,7 @@ Reordering saves the new position in the draft of each item that moved; publishi
 
 The deployed app is shown in an iframe, inside a 390×844 phone frame (the same logical size as the app's `DeviceFrame`), next to the lists on screens 1200px wide and up. Below that, it opens through the "Simular" ("Simulate") button in the top bar.
 
-The simulator **only reloads through the reload button**, so as not to restart the app in the middle of a navigation.
+The simulator **only reloads through the reload button** (saving, publishing or discarding an item doesn't reload it), so as not to restart the app in the middle of a navigation. The one exception is the automatic preview token renewal in **Rascunho** mode (below).
 
 Two toggles above the phone choose what it shows:
 
@@ -311,7 +311,7 @@ The `.github/workflows/main.yaml` workflow runs on push and pull request to `mai
 
 Secrets and variables set in the environment override the repository ones. Without the variables, the production addresses are used; a `development` deploy without them fails, so it never points at the production API.
 
-Each panel origin (`https://admin.rppay.ronipaschoal.com.br`, `https://dev.admin.rppay.ronipaschoal.com.br`) must be in the `ADMIN_ORIGINS` secret of its `rppay_api` deployment, and the first admin is created through the API's `/admin/setup` route (see the [`rppay_api`](https://github.com/ronipaschoal/rppay_api#first-deployment) README).
+Each environment has its own API and **its own database**, so the admins, the drafts and the published items of the production panel and the dev panel are separate (the API deploy applies the database migrations of each environment on its own). Each panel origin (`https://admin.rppay.ronipaschoal.com.br`, `https://dev.admin.rppay.ronipaschoal.com.br`) must be in the `ADMIN_ORIGINS` secret of its `rppay_api` deployment, and the first admin is created through the API's `/admin/setup` route (see the [`rppay_api`](https://github.com/ronipaschoal/rppay_api#first-deployment) README).
 
 ## 📌 Status
 

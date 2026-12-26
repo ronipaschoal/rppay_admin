@@ -25,7 +25,7 @@ class HomeView extends StatelessWidget {
     return BlocProvider(
       create: (context) => SimulatorCubit(
         repository: PreviewRepositoryImpl(api: context.read<ApiClient>()),
-        appUrl: SimulatorView.appUrl,
+        apps: SimulatorView.apps,
       )..start(),
       child: LayoutBuilder(
         builder: (context, constraints) {

@@ -8,6 +8,8 @@ import 'package:rppay_admin/app/app.dart';
 import 'package:rppay_admin/core/constants/web_view_hosts.dart';
 import 'package:rppay_admin/core/network/api_client.dart';
 import 'package:rppay_admin/features/drawer_items/domain/entities/drawer_item_entity.dart';
+import 'package:rppay_admin/features/simulator/presentation/cubits/simulator_state.dart';
+import 'package:rppay_admin/features/simulator/presentation/views/simulator_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 http.Response _json(Object body, [int status = 200]) =>
@@ -143,6 +145,45 @@ void main() {
     expect(find.text('https://rppay.ronipaschoal.com.br'), findsOneWidget);
     expect(find.text('Publicado: o que o app mostra hoje.'), findsOneWidget);
     await tester.tap(find.text('Rascunho'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('https://rppay.ronipaschoal.com.br?preview=ptok'),
+      findsOneWidget,
+    );
+
+    // Produção | Dev: o app de dev abre no publicado, com o rascunho
+    // desabilitado (o token é da API deste admin).
+    Finder envSegment(String label) => find.descendant(
+      of: find.byKey(SimulatorView.envToggleKey),
+      matching: find.text(label),
+    );
+    Finder modeSegment(String label) => find.descendant(
+      of: find.byKey(SimulatorView.modeToggleKey),
+      matching: find.text(label),
+    );
+    await tester.tap(envSegment('Dev'));
+    await tester.pumpAndSettle();
+    expect(find.text('https://dev.rppay.ronipaschoal.com.br'), findsOneWidget);
+    expect(find.text('dev.rppay.ronipaschoal.com.br'), findsOneWidget);
+    expect(
+      find.text(
+        'Publicado: o que o app mostra hoje. '
+        '${SimulatorView.draftUnavailableMessage}.',
+      ),
+      findsOneWidget,
+    );
+    final modes = tester.widget<SegmentedButton<SimulatorMode>>(
+      find.byKey(SimulatorView.modeToggleKey),
+    );
+    expect(modes.segments.first.enabled, isFalse);
+    expect(
+      find.byTooltip(SimulatorView.draftUnavailableMessage),
+      findsOneWidget,
+    );
+    await tester.tap(modeSegment('Rascunho'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('https://dev.rppay.ronipaschoal.com.br'), findsOneWidget);
+    await tester.tap(envSegment('Produção'));
     await tester.pumpAndSettle();
     expect(
       find.text('https://rppay.ronipaschoal.com.br?preview=ptok'),

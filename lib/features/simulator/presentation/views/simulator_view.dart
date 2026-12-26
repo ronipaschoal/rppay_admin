@@ -2,22 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../domain/entities/simulator_apps.dart';
 import '../cubits/simulator_cubit.dart';
 import '../cubits/simulator_state.dart';
 import 'widgets/app_frame.dart';
 
-/// O app dentro de uma moldura de celular, na versão em rascunho ou na
-/// publicada (botões "Rascunho | Publicado"). Só recarrega pelo botão
+/// O app de produção ou o de dev (botões "Produção | Dev") dentro de uma
+/// moldura de celular, na versão em rascunho ou na publicada (botões
+/// "Rascunho | Publicado"; o rascunho só no app deste ambiente). Só recarrega pelo botão
 /// "Recarregar" (ou, no rascunho, quando o token de pré-visualização vai
 /// vencer), para não reiniciar o app no meio de uma navegação.
 class SimulatorView extends StatelessWidget {
   const SimulatorView({super.key});
 
-  /// Endereço do app; troque com `--dart-define=APP_URL=...`.
-  static const appUrl = String.fromEnvironment(
-    'APP_URL',
-    defaultValue: 'https://rppay.ronipaschoal.com.br',
-  );
+  /// Apps de produção e de dev, e qual é o deste ambiente; vêm dos
+  /// `--dart-define` `APP_ENV`, `APP_URL`, `APP_URL_PROD` e `APP_URL_DEV`.
+  static final apps = SimulatorApps.fromEnvironment();
+
+  static const envToggleKey = Key('simulator-env');
+  static const modeToggleKey = Key('simulator-mode');
+
+  static const draftUnavailableMessage = 'Rascunho só no ambiente deste admin';
 
   /// Mesmo tamanho lógico do `DeviceFrame` do app.
   static const screenSize = Size(390, 844);
@@ -47,23 +52,65 @@ class SimulatorView extends StatelessWidget {
           ],
         ),
         BlocBuilder<SimulatorCubit, SimulatorState>(
-          buildWhen: (previous, state) => previous.mode != state.mode,
-          builder: (context, state) => SegmentedButton<SimulatorMode>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const [
-              ButtonSegment(
-                value: SimulatorMode.draft,
-                label: Text('Rascunho'),
-              ),
-              ButtonSegment(
-                value: SimulatorMode.published,
-                label: Text('Publicado'),
-              ),
-            ],
-            selected: {state.mode},
-            onSelectionChanged: (modes) =>
-                context.read<SimulatorCubit>().setMode(modes.first),
+          buildWhen: (previous, state) =>
+              previous.env != state.env || previous.mode != state.mode,
+          builder: (context, state) {
+            final cubit = context.read<SimulatorCubit>();
+            return Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                SegmentedButton<AppEnvironment>(
+                  key: envToggleKey,
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  segments: [
+                    for (final env in AppEnvironment.values)
+                      ButtonSegment(
+                        value: env,
+                        label: Text(env.label),
+                        tooltip: cubit.apps.urlOf(env),
+                      ),
+                  ],
+                  selected: {state.env},
+                  onSelectionChanged: (envs) => cubit.setEnv(envs.first),
+                ),
+                SegmentedButton<SimulatorMode>(
+                  key: modeToggleKey,
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  segments: [
+                    ButtonSegment(
+                      value: SimulatorMode.draft,
+                      label: const Text('Rascunho'),
+                      enabled: cubit.draftAvailable,
+                      tooltip: cubit.draftAvailable
+                          ? null
+                          : draftUnavailableMessage,
+                    ),
+                    const ButtonSegment(
+                      value: SimulatorMode.published,
+                      label: Text('Publicado'),
+                    ),
+                  ],
+                  selected: {state.mode},
+                  onSelectionChanged: (modes) => cubit.setMode(modes.first),
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+        BlocBuilder<SimulatorCubit, SimulatorState>(
+          buildWhen: (previous, state) => previous.env != state.env,
+          builder: (context, state) => _EnvChip(
+            env: state.env,
+            url: context.read<SimulatorCubit>().apps.urlOf(state.env),
           ),
         ),
         const SizedBox(height: 8),
@@ -118,12 +165,18 @@ class SimulatorView extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         BlocBuilder<SimulatorCubit, SimulatorState>(
-          buildWhen: (previous, state) => previous.mode != state.mode,
+          buildWhen: (previous, state) =>
+              previous.env != state.env || previous.mode != state.mode,
           builder: (context, state) => Text(
-            state.mode == SimulatorMode.draft
-                ? 'Rascunho: inclui o que ainda não foi publicado. '
-                      'Toque em recarregar para ver as mudanças salvas.'
-                : 'Publicado: o que o app mostra hoje.',
+            switch (state.mode) {
+              SimulatorMode.draft =>
+                'Rascunho: inclui o que ainda não foi publicado. '
+                    'Toque em recarregar para ver as mudanças salvas.',
+              _ when !context.read<SimulatorCubit>().draftAvailable =>
+                'Publicado: o que o app mostra hoje. '
+                    '$draftUnavailableMessage.',
+              _ => 'Publicado: o que o app mostra hoje.',
+            },
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
@@ -164,6 +217,54 @@ class _Error extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Qual app está no simulador: produção em azul, dev em laranja (como o
+/// selo do ícone do app de dev).
+class _EnvChip extends StatelessWidget {
+  final AppEnvironment env;
+  final String url;
+
+  const _EnvChip({required this.env, required this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (env) {
+      AppEnvironment.production => AppColors.primary,
+      AppEnvironment.development => AppColors.devBadge,
+    };
+    final host = Uri.tryParse(url)?.host ?? url;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            env.label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            host,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
+        ),
+      ],
     );
   }
 }

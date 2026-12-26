@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
 import '../../../drawer_items/presentation/views/drawer_items_view.dart';
 import '../../../menus/presentation/views/menus_view.dart';
+import '../../../simulator/data/repositories/preview_repository_impl.dart';
 import '../../../simulator/presentation/cubits/simulator_cubit.dart';
 import '../../../simulator/presentation/views/simulator_view.dart';
 
@@ -21,7 +23,10 @@ class HomeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => SimulatorCubit(),
+      create: (context) => SimulatorCubit(
+        repository: PreviewRepositoryImpl(api: context.read<ApiClient>()),
+        apps: SimulatorView.apps,
+      )..start(),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final sideBySide = constraints.maxWidth >= sideBySideWidth;

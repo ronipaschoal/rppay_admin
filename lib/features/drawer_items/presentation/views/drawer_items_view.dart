@@ -4,6 +4,7 @@ import '../../../../core/constants/app_icons.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/widgets/crud_list_view.dart';
+import '../../../../core/widgets/draft_diff.dart';
 import '../../../../core/widgets/form_fields.dart';
 import '../../data/repositories/drawer_items_repository_impl.dart';
 import '../../domain/entities/drawer_item_entity.dart';
@@ -41,6 +42,23 @@ class DrawerItemsView extends StatelessWidget {
     DrawerItemAction.logout: 'Sair da conta',
   };
 
+  /// Campos comparados no diálogo de publicação.
+  static final diffFields = <DiffField<DrawerItemEntity>>[
+    DiffField('Tipo', (item) => kindLabels[item.kind]),
+    DiffField('Rótulo', (item) => item.label),
+    DiffField.icon('Ícone', (item) => item.icon),
+    DiffField.color('Cor', (item) => item.color),
+    DiffField('Ação', (item) => actionLabels[item.action]),
+    DiffField(
+      'Valor da ação',
+      (item) => item.action == DrawerItemAction.tab
+          ? AppRoutes.pages[item.actionValue] ?? item.actionValue
+          : item.actionValue,
+    ),
+    DiffField.position(),
+    DiffField.active(),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<DrawerItemsCubit>();
@@ -68,6 +86,7 @@ class DrawerItemsView extends StatelessWidget {
               '${AppRoutes.pages[item.actionValue] ?? item.actionValue}',
         final action => '${actionLabels[action]}: ${item.actionValue}',
       },
+      diffFields: diffFields,
       openForm: (context, item) => showDialog<void>(
         context: context,
         builder: (_) => DrawerItemFormDialog(cubit: cubit, initial: item),

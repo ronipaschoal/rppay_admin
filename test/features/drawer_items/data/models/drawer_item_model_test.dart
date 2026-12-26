@@ -1,9 +1,35 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rppay_admin/core/crud/crud_repository.dart';
 import 'package:rppay_admin/features/drawer_items/data/models/drawer_item_model.dart';
 import 'package:rppay_admin/features/drawer_items/domain/entities/drawer_item_entity.dart';
 
 void main() {
   group('DrawerItemModel', () {
+    test('fromJson lê a exclusão pendente com a versão publicada', () {
+      final item = DrawerItemModel.fromJson({
+        'id': 2,
+        'kind': 'section',
+        'label': 'Conta',
+        'color': '#D32F2F',
+        'position': 4,
+        'active': true,
+        'status': 'deleted',
+        'published': {
+          'kind': 'section',
+          'label': 'Conta',
+          'color': '#D32F2F',
+          'position': 4,
+          'active': true,
+        },
+        'draft': null,
+      });
+
+      expect(item?.status, DraftStatus.deleted);
+      expect(item?.position, 4);
+      expect(item?.published?.label, 'Conta');
+      expect(item?.published?.color, '#D32F2F');
+    });
+
     test('fromJson lê a ação com o nome da API', () {
       final item = DrawerItemModel.fromJson({
         'id': 7,

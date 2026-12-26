@@ -8,6 +8,8 @@ import 'package:rppay_admin/app/app.dart';
 import 'package:rppay_admin/core/constants/web_view_hosts.dart';
 import 'package:rppay_admin/core/network/api_client.dart';
 import 'package:rppay_admin/features/drawer_items/domain/entities/drawer_item_entity.dart';
+import 'package:rppay_admin/features/simulator/presentation/cubits/simulator_state.dart';
+import 'package:rppay_admin/features/simulator/presentation/views/simulator_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 http.Response _json(Object body, [int status = 200]) =>
@@ -40,6 +42,10 @@ final _api = MockClient((request) async {
     ('GET', '/admin/drawer-items') => _json([
       {'id': 1, 'kind': 'divider', 'position': 0, 'active': true},
     ]),
+    ('POST', '/admin/preview-token') => _json({
+      'token': 'ptok',
+      'expiresAt': '2099-01-01T00:00:00Z',
+    }, 201),
     ('POST', '/admin/menus') => _json({
       'error': 'Dados inválidos',
       'fields': {'url': 'Mensagem de erro da API'},
@@ -129,7 +135,60 @@ void main() {
     await tester.tap(find.byTooltip('Simular'));
     await tester.pumpAndSettle();
     expect(find.text('Simulador'), findsOneWidget);
+    // Começa no rascunho, com o token de pré-visualização na url.
+    expect(
+      find.text('https://rppay.ronipaschoal.com.br?preview=ptok'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Publicado'));
+    await tester.pumpAndSettle();
     expect(find.text('https://rppay.ronipaschoal.com.br'), findsOneWidget);
+    expect(find.text('Publicado: o que o app mostra hoje.'), findsOneWidget);
+    await tester.tap(find.text('Rascunho'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('https://rppay.ronipaschoal.com.br?preview=ptok'),
+      findsOneWidget,
+    );
+
+    // Produção | Dev: o app de dev abre no publicado, com o rascunho
+    // desabilitado (o token é da API deste admin).
+    Finder envSegment(String label) => find.descendant(
+      of: find.byKey(SimulatorView.envToggleKey),
+      matching: find.text(label),
+    );
+    Finder modeSegment(String label) => find.descendant(
+      of: find.byKey(SimulatorView.modeToggleKey),
+      matching: find.text(label),
+    );
+    await tester.tap(envSegment('Dev'));
+    await tester.pumpAndSettle();
+    expect(find.text('https://dev.rppay.ronipaschoal.com.br'), findsOneWidget);
+    expect(find.text('dev.rppay.ronipaschoal.com.br'), findsOneWidget);
+    expect(
+      find.text(
+        'Publicado: o que o app mostra hoje. '
+        '${SimulatorView.draftUnavailableMessage}.',
+      ),
+      findsOneWidget,
+    );
+    final modes = tester.widget<SegmentedButton<SimulatorMode>>(
+      find.byKey(SimulatorView.modeToggleKey),
+    );
+    expect(modes.segments.first.enabled, isFalse);
+    expect(
+      find.byTooltip(SimulatorView.draftUnavailableMessage),
+      findsOneWidget,
+    );
+    await tester.tap(modeSegment('Rascunho'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('https://dev.rppay.ronipaschoal.com.br'), findsOneWidget);
+    await tester.tap(envSegment('Produção'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('https://rppay.ronipaschoal.com.br?preview=ptok'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Fechar'));
     await tester.pumpAndSettle();
     expect(find.text('Simulador'), findsNothing);

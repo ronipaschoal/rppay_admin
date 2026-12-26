@@ -172,7 +172,7 @@ Otherwise the error shows under the field and nothing is sent. The API (`WebView
   | `Referrer-Policy` | `strict-origin-when-cross-origin` |
   | `X-Content-Type-Options` | `nosniff` |
 
-If `API_BASE_URL` or `APP_URL` change for the deployed build, update `connect-src` / `frame-src` too, or the browser blocks the calls and the simulator.
+These are the production values. On deploy, CI swaps the `connect-src` API origin and the `frame-src` app origin for the environment's `API_BASE_URL` / `APP_URL` (see [CI/CD](#-cicd)); if you change those hosts in the file, update the workflow step too, or the deploy fails.
 
 ## 🛠️ Technologies
 
@@ -246,18 +246,32 @@ There are 43 tests, in `test/`, mirroring the structure of `lib/`:
 
 ## 🔄 CI/CD
 
-The `.github/workflows/main.yaml` workflow runs on push and pull request to `main`, and can also be run manually:
+Branch flow: **feature → `dev` → `main`**. Feature branches open pull requests to `dev`; a release is a pull request from `dev` to `main`.
 
-1. **Build**: with Flutter 3.44.0, runs `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build web --release`. The `build/web` artifact is uploaded with `include-hidden-files: true`, since `upload-artifact` skips hidden files by default and would leave `.htaccess` out.
-2. **Deploy** (only outside pull requests): uploads `build/web` via FTP. Two deploys never run at the same time.
+| Branch | GitHub environment | Admin | App | API |
+| --- | --- | --- | --- | --- |
+| `main` | `production` | https://admin.rppay.ronipaschoal.com.br | https://rppay.ronipaschoal.com.br | https://api.rppay.ronipaschoal.com.br |
+| `dev` | `development` | https://dev.admin.rppay.ronipaschoal.com.br | https://dev.rppay.ronipaschoal.com.br | https://dev.api.rppay.ronipaschoal.com.br |
 
-### GitHub Actions secrets
+The `.github/workflows/main.yaml` workflow runs on push and pull request to `main` and `dev`, and can also be run manually:
 
-| Secret | Example |
-| --- | --- |
-| `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` | FTP account for the `admin.rppay` subdomain folder |
+1. **Test and Build** (every run): with Flutter 3.44.0, runs `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build web --release`.
+2. **Deploy** (only on push or manual run on `main` or `dev`): uses the branch's GitHub environment (`main` → `production`, `dev` → `development`), builds again with `--dart-define=API_BASE_URL` and `--dart-define=APP_URL` from the environment, adjusts `build/web/.htaccess` and uploads `build/web` via FTP. Two deploys to the same environment never run at the same time.
 
-The build uses the default values of `API_BASE_URL` and `APP_URL`. The panel's origin (`https://admin.rppay.ronipaschoal.com.br`) must be in the `ADMIN_ORIGINS` secret of `rppay_api`, and the first admin is created through the API's `/admin/setup` route (see the [`rppay_api`](https://github.com/ronipaschoal/rppay_api#first-deployment) README).
+`web/.htaccess` in the repository is the **production** version. Before the upload, the deploy job replaces the API origin in `connect-src` and the app origin in `frame-src` with the origins of the environment's `API_BASE_URL` and `APP_URL`, and fails if the production text is not found (so a change to the file without updating the workflow is caught). On `development` it also adds `X-Robots-Tag: noindex, nofollow`.
+
+### GitHub Actions secrets and variables
+
+| Name | Kind | Where | Value |
+| --- | --- | --- | --- |
+| `FTP_SERVER` | secret | repository (shared) | FTP host |
+| `FTP_USERNAME`, `FTP_PASSWORD` | secret | repository (production) and `development` environment | FTP account of each subdomain folder |
+| `API_BASE_URL` | variable | `development` environment (optional in `production`) | API address |
+| `APP_URL` | variable | `development` environment (optional in `production`) | App shown in the simulator |
+
+Secrets and variables set in the environment override the repository ones. Without the variables, the production addresses are used; a `development` deploy without them fails, so it never points at the production API.
+
+Each panel origin (`https://admin.rppay.ronipaschoal.com.br`, `https://dev.admin.rppay.ronipaschoal.com.br`) must be in the `ADMIN_ORIGINS` secret of its `rppay_api` deployment, and the first admin is created through the API's `/admin/setup` route (see the [`rppay_api`](https://github.com/ronipaschoal/rppay_api#first-deployment) README).
 
 ## 📌 Status
 

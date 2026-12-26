@@ -1,0 +1,29 @@
+# Copiado para build/web/ pelo `flutter build web` e publicado junto.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # HTTP -> HTTPS no mesmo host e caminho.
+    # /.well-known/ fica de fora para a validação do certificado (AutoSSL).
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-Frame-Options "DENY"
+    # Flutter web: CanvasKit (wasm) vem de www.gstatic.com e as fontes de
+    # fonts.gstatic.com (baixadas por fetch, por isso também em connect-src).
+    # O admin chama a API e embute o app no simulador (frame-src).
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.rppay.ronipaschoal.com.br https://www.gstatic.com https://fonts.gstatic.com; frame-src https://rppay.ronipaschoal.com.br; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    # HSTS só vale (e só é enviado) em respostas HTTPS.
+    Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
+</IfModule>
+
+# Estado do deploy por FTP: nunca deve ser baixado.
+<Files ".ftp-deploy-sync-state.json">
+    Require all denied
+</Files>

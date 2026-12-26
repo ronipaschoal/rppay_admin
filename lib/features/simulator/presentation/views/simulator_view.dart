@@ -9,9 +9,11 @@ import 'widgets/app_frame.dart';
 
 /// O app de produção ou o de dev (botões "Produção | Dev") dentro de uma
 /// moldura de celular, na versão em rascunho ou na publicada (botões
-/// "Rascunho | Publicado"; o rascunho só no app deste ambiente). Só recarrega pelo botão
-/// "Recarregar" (ou, no rascunho, quando o token de pré-visualização vai
-/// vencer), para não reiniciar o app no meio de uma navegação.
+/// "Rascunho | Publicado"; o rascunho só no app deste ambiente). Só recarrega
+/// pelo botão "Recarregar" (ou ao trocar esses botões), nunca sozinho, para
+/// não reiniciar o app no meio de uma navegação. Quando o token de
+/// pré-visualização do rascunho vence, um aviso acima do celular pede para
+/// recarregar.
 class SimulatorView extends StatelessWidget {
   const SimulatorView({super.key});
 
@@ -23,6 +25,10 @@ class SimulatorView extends StatelessWidget {
   static const modeToggleKey = Key('simulator-mode');
 
   static const draftUnavailableMessage = 'Rascunho só no ambiente deste admin';
+
+  static const expiredNoticeKey = Key('simulator-expired');
+  static const expiredMessage =
+      'Pré-visualização expirada — recarregue o simulador';
 
   /// Mesmo tamanho lógico do `DeviceFrame` do app.
   static const screenSize = Size(390, 844);
@@ -113,6 +119,15 @@ class SimulatorView extends StatelessWidget {
             url: context.read<SimulatorCubit>().apps.urlOf(state.env),
           ),
         ),
+        BlocBuilder<SimulatorCubit, SimulatorState>(
+          buildWhen: (previous, state) => previous.expired != state.expired,
+          builder: (context, state) => state.expired
+              ? const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: _ExpiredNotice(),
+                )
+              : const SizedBox.shrink(),
+        ),
         const SizedBox(height: 8),
         Expanded(
           child: FittedBox(
@@ -184,6 +199,42 @@ class SimulatorView extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Aviso de token de pré-visualização vencido, fora do celular (o iframe
+/// pegaria os cliques de um aviso por cima dele).
+class _ExpiredNotice extends StatelessWidget {
+  const _ExpiredNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: SimulatorView.expiredNoticeKey,
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.08),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.timer_off_outlined, color: AppColors.warning),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              SimulatorView.expiredMessage,
+              style: TextStyle(color: AppColors.warning),
+            ),
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.refresh),
+            label: const Text('Recarregar'),
+            onPressed: () => context.read<SimulatorCubit>().reload(),
+          ),
+        ],
+      ),
     );
   }
 }

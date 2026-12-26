@@ -14,12 +14,15 @@ enum SimulatorMode {
 /// [version] muda a cada recarga: o simulador recria o app quando ela muda,
 /// e o app recarrega os menus da API. [url] é o endereço carregado (null
 /// enquanto o token de pré-visualização é gerado, ou se deu [error]).
+/// [expired] indica que o token do rascunho aberto venceu: o app continua
+/// carregado, mas só volta a ler o rascunho depois de recarregar.
 class SimulatorState extends Equatable {
   final AppEnvironment env;
   final SimulatorMode mode;
   final int version;
   final String? url;
   final String? error;
+  final bool expired;
 
   const SimulatorState({
     this.env = AppEnvironment.production,
@@ -27,10 +30,11 @@ class SimulatorState extends Equatable {
     this.version = 0,
     this.url,
     this.error,
+    this.expired = false,
   });
 
   bool get loading => url == null && error == null;
 
   @override
-  List<Object?> get props => [env, mode, version, url, error];
+  List<Object?> get props => [env, mode, version, url, error, expired];
 }

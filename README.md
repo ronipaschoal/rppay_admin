@@ -46,14 +46,18 @@ Reordering saves the new position in the draft of each item that moved; publishi
 
 The deployed app is shown in an iframe, inside a 390×844 phone frame (the same logical size as the app's `DeviceFrame`), next to the lists on screens 1200px wide and up. Below that, it opens through the "Simular" ("Simulate") button in the top bar.
 
-The simulator **only reloads through the reload button**, so as not to restart the app in the middle of a navigation. The app address comes from `--dart-define=APP_URL=...` (default `https://rppay.ronipaschoal.com.br`).
+The simulator **only reloads through the reload button**, so as not to restart the app in the middle of a navigation.
 
-The **Rascunho | Publicado** toggle above the phone chooses what it shows:
+Two toggles above the phone choose what it shows:
 
-* **Rascunho** (default): the panel asks the API for a preview token (`POST /admin/preview-token`, read-only, valid for 1 hour) and loads `APP_URL?preview=<token>`. The app then reads the draft version of the menus (new items included, pending deletions left out) and doesn't touch its offline cache. Five minutes before the token expires, the panel gets a new one and reloads the app by itself.
-* **Publicado**: loads `APP_URL` as is, showing what users see today.
+* **Produção | Dev**: which app, `https://rppay.ronipaschoal.com.br` or `https://dev.rppay.ronipaschoal.com.br` (from either panel). It starts on the app of the panel's own environment. A chip above the phone names the app being shown (Produção in blue, Dev in orange, like the badge on the dev app icon) next to its host. The choice lasts while the panel is open (it resets on reload or logout).
+* **Rascunho | Publicado**: which version of that app.
+  * **Rascunho** (default): the panel asks the API for a preview token (`POST /admin/preview-token`, read-only, valid for 1 hour) and loads `<app>?preview=<token>`. The app then reads the draft version of the menus (new items included, pending deletions left out) and doesn't touch its offline cache. Five minutes before the token expires, the panel gets a new one and reloads the app by itself.
+  * **Publicado**: loads the app as is, showing what users see today.
 
-The app asks for login inside the simulator too (it is the real app); the app account is separate from the panel's admin.
+The draft only exists for the app of the panel's own environment: the preview token comes from this panel's API, which is that app's API. With the other environment's app selected, **Rascunho** is disabled ("Rascunho só no ambiente deste admin") and the simulator shows the published app; going back to the panel's own app restores the mode chosen before.
+
+The app asks for login inside the simulator too (it is the real app); the app account is separate from the panel's admin. The production and dev apps also have **separate accounts and sessions** (each has its own API, and the browser keeps each origin's storage apart), so you log in separately inside each one.
 
 ## 🔗 Related projects
 
@@ -163,7 +167,7 @@ lib/
 │   │   └── presentation/
 │   │       ├── cubits/  (simulator_cubit, simulator_state)
 │   │       └── views/
-│   │           ├── simulator_view.dart  # Frame, Rascunho | Publicado toggle, reload button and APP_URL
+│   │           ├── simulator_view.dart  # Frame, Produção | Dev and Rascunho | Publicado toggles, reload button
 │   │           └── widgets/             # app_frame: iframe on web, placeholder in tests
 │   │
 │   └── home/                            # 🏠 Tabs, simulator and log out button
@@ -194,13 +198,15 @@ Otherwise the error shows under the field and nothing is sent. The API (`WebView
 
   | Header | Value |
   | ------ | ----- |
-  | `Content-Security-Policy` | `default-src 'self'`; scripts from `'self'` and `https://www.gstatic.com` (CanvasKit) with `'wasm-unsafe-eval'`; `connect-src` to `'self'`, the API (`https://api.rppay.ronipaschoal.com.br`), `https://www.gstatic.com` and `https://fonts.gstatic.com`; fonts from `https://fonts.gstatic.com`; `frame-src https://rppay.ronipaschoal.com.br` (the app in the simulator); `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'` |
+  | `Content-Security-Policy` | `default-src 'self'`; scripts from `'self'` and `https://www.gstatic.com` (CanvasKit) with `'wasm-unsafe-eval'`; `connect-src` to `'self'`, the API (`https://api.rppay.ronipaschoal.com.br`), `https://www.gstatic.com` and `https://fonts.gstatic.com`; fonts from `https://fonts.gstatic.com`; `frame-src https://rppay.ronipaschoal.com.br https://dev.rppay.ronipaschoal.com.br` (the production and dev apps in the simulator); `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'` |
   | `X-Frame-Options` | `DENY` |
   | `Strict-Transport-Security` | `max-age=31536000` (only on HTTPS responses) |
   | `Referrer-Policy` | `strict-origin-when-cross-origin` |
   | `X-Content-Type-Options` | `nosniff` |
 
-These are the production values. On deploy, CI swaps the `connect-src` API origin and the `frame-src` app origin for the environment's `API_BASE_URL` / `APP_URL` (see [CI/CD](#-cicd)); if you change those hosts in the file, update the workflow step too, or the deploy fails.
+These are the production values. On deploy, CI swaps the `connect-src` API origin for the environment's `API_BASE_URL` and writes in `frame-src` the origins of `APP_URL_PROD`, `APP_URL_DEV` and `APP_URL` (by default, the same two apps, so both environments end up with both) (see [CI/CD](#-cicd)); if you change those hosts in the file, update the workflow step too, or the deploy fails.
+
+The app side must allow it too: the `rppay` app's CSP has `frame-ancestors 'self' https://admin.rppay.ronipaschoal.com.br https://dev.admin.rppay.ronipaschoal.com.br` in both environments.
 
 ## 🛠️ Technologies
 
@@ -253,9 +259,12 @@ flutter run -d chrome --web-port 8081 \
 | Option | Default | Usage |
 | ------ | ------- | ----- |
 | `API_BASE_URL` | `https://api.rppay.ronipaschoal.com.br` | `rppay_api` address |
-| `APP_URL` | `https://rppay.ronipaschoal.com.br` | App shown in the simulator |
+| `APP_ENV` | inferred | Panel environment, `production` or `development`: the app that starts selected and the only one with **Rascunho**. Without it, `development` if `APP_URL` equals `APP_URL_DEV`, otherwise `production` |
+| `APP_URL` | the environment's app | This environment's app; replaces `APP_URL_PROD` or `APP_URL_DEV` for it |
+| `APP_URL_PROD` | `https://rppay.ronipaschoal.com.br` | Production app (**Produção** in the simulator) |
+| `APP_URL_DEV` | `https://dev.rppay.ronipaschoal.com.br` | Dev app (**Dev** in the simulator) |
 
-For the simulator to show the local app (running, for example, at `http://localhost:8082` against the same API), add `--dart-define=APP_URL=http://localhost:8082`.
+For the simulator to show the local app (running, for example, at `http://localhost:8082` against the same API), add `--dart-define=APP_URL=http://localhost:8082` (it takes the place of the production app; add `--dart-define=APP_ENV=development` to make it the dev one).
 
 ## 🧪 Tests
 
@@ -264,15 +273,15 @@ flutter analyze
 flutter test
 ```
 
-There are 63 tests, in `test/`, mirroring the structure of `lib/`:
+There are 72 tests, in `test/`, mirroring the structure of `lib/`:
 
 * `core/crud/crud_cubit_test.dart` (including delete, publish and discard of drafts), `core/network/api_client_test.dart` and `core/constants/web_view_hosts_test.dart`
 * `core/widgets/draft_diff_test.dart`: status chips, diff of a changed, a new and a deleted item, publish dialog (loading, closing, error)
 * `features/auth/presentation/cubits/auth_cubit_test.dart`
 * `features/menus/data/models/menu_model_test.dart` and `features/drawer_items/data/models/drawer_item_model_test.dart`
-* `features/simulator/presentation/cubits/simulator_cubit_test.dart`: draft and published modes, token reuse and automatic refresh, errors
+* `features/simulator/presentation/cubits/simulator_cubit_test.dart`: draft and published modes, token reuse and automatic refresh, errors; Produção | Dev switch (other environment only published, mode restored on the way back, dev panel) and how `SimulatorApps` reads the `--dart-define`s
 * `features/drafts_flow_test.dart`: publish, discard and undo deletion through the lists, against a fake API
-* `widget_test.dart`: login, menu and side menu lists, webview url check in both forms (local error without calling the API, and the API's 422 under the field); simulator (Rascunho | Publicado toggle) and next to the lists on a wide screen
+* `widget_test.dart`: login, menu and side menu lists, webview url check in both forms (local error without calling the API, and the API's 422 under the field); simulator (Rascunho | Publicado and Produção | Dev toggles, Rascunho disabled in the other environment) and next to the lists on a wide screen
 
 ## 🔄 CI/CD
 
@@ -286,9 +295,9 @@ Branch flow: **feature → `dev` → `main`**. Feature branches open pull reques
 The `.github/workflows/main.yaml` workflow runs on push and pull request to `main` and `dev`, and can also be run manually:
 
 1. **Test and Build** (every run): with Flutter 3.44.0, runs `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build web --release`.
-2. **Deploy** (only on push or manual run on `main` or `dev`): uses the branch's GitHub environment (`main` → `production`, `dev` → `development`), builds again with `--dart-define=API_BASE_URL` and `--dart-define=APP_URL` from the environment, adjusts `build/web/.htaccess` and uploads `build/web` via FTP. Two deploys to the same environment never run at the same time.
+2. **Deploy** (only on push or manual run on `main` or `dev`): uses the branch's GitHub environment (`main` → `production`, `dev` → `development`), builds again with `--dart-define=API_BASE_URL`, `APP_URL`, `APP_URL_PROD` and `APP_URL_DEV` from the environment (and `APP_ENV` from the branch), adjusts `build/web/.htaccess` and uploads `build/web` via FTP. Two deploys to the same environment never run at the same time.
 
-`web/.htaccess` in the repository is the **production** version. Before the upload, the deploy job replaces the API origin in `connect-src` and the app origin in `frame-src` with the origins of the environment's `API_BASE_URL` and `APP_URL`, and fails if the production text is not found (so a change to the file without updating the workflow is caught). On `development` it also adds `X-Robots-Tag: noindex, nofollow`.
+`web/.htaccess` in the repository is the **production** version. Before the upload, the deploy job replaces the API origin in `connect-src` with the origin of the environment's `API_BASE_URL` and sets `frame-src` to the origins of `APP_URL_PROD`, `APP_URL_DEV` and `APP_URL` (without duplicates; with the defaults, the same two apps in both environments), and fails if the production text is not found (so a change to the file without updating the workflow is caught). On `development` it also adds `X-Robots-Tag: noindex, nofollow`.
 
 ### GitHub Actions secrets and variables
 
@@ -297,7 +306,8 @@ The `.github/workflows/main.yaml` workflow runs on push and pull request to `mai
 | `FTP_SERVER` | secret | repository (shared) | FTP host |
 | `FTP_USERNAME`, `FTP_PASSWORD` | secret | repository (production) and `development` environment | FTP account of each subdomain folder |
 | `API_BASE_URL` | variable | `development` environment (optional in `production`) | API address |
-| `APP_URL` | variable | `development` environment (optional in `production`) | App shown in the simulator |
+| `APP_URL` | variable | `development` environment (optional in `production`) | This environment's app in the simulator |
+| `APP_URL_PROD`, `APP_URL_DEV` | variable | optional | Production and dev apps in the simulator (default `https://rppay.ronipaschoal.com.br` and `https://dev.rppay.ronipaschoal.com.br`) |
 
 Secrets and variables set in the environment override the repository ones. Without the variables, the production addresses are used; a `development` deploy without them fails, so it never points at the production API.
 

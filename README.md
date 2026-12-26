@@ -17,18 +17,43 @@ Currently, the project includes:
 * **Login** with username and password. The session lasts 12 hours and survives a page reload. If the API rejects the token (session expired or ended), the panel goes back to the login screen.
 * **Barra inferior** ("Bottom bar"): create, edit, delete, reorder (by dragging) and activate/deactivate menus of the app page, web page or "abre o menu lateral" ("opens the side menu") type.
 * **Menu lateral** ("Side menu"): the same for items, section titles and dividers. Each item has a text, an icon, a color and an action: open a tab, open a web page in the app, open a link outside the app, show a message or log out.
-* **Simulator:** the deployed app inside a phone frame, to see the result of the changes.
+* **Drafts and publishing:** every change (create, edit, delete, reorder, activate/deactivate) is a draft. The app only sees it after the item is published, item by item, from a dialog that shows the published version and the draft side by side (see [Drafts and publishing](#drafts-and-publishing)).
+* **Simulator:** the deployed app inside a phone frame, showing the draft or the published version.
 * API validation errors shown on the matching form field.
 * Webview urls (a "Página web" menu, or a side menu item that opens a web page in the app) checked before saving: they must be `https` and from a domain the app opens. The allowed domains are listed under the field.
 * `web/.htaccess` with HTTPS redirect and security headers (see [Security](#-security)).
 
-Deactivated items disappear from the app without being deleted. The app loads the menus on startup: changes show up the next time it is opened.
+Deactivated items disappear from the app without being deleted (after publishing). The app loads the menus on startup: published changes show up the next time it is opened.
+
+### Drafts and publishing
+
+The API keeps two versions of each item: the **published** one, which the app reads, and the **draft**, which is what the panel edits. The lists show the draft values, with a chip when an item has something to publish:
+
+| Chip | Meaning | Actions |
+| ---- | ------- | ------- |
+| *(none)* | Published, no pending change | – |
+| **Novo** | Created in the panel, the app doesn't see it yet | Publicar, Descartar (deletes it) |
+| **Alterado** | Published, with pending changes | Publicar, Descartar (back to the published version) |
+| **Exclusão pendente** | Deleted in the panel, the app still shows it (row struck through) | Publicar (removes it from the app), Desfazer |
+
+**Publicar** opens a dialog with a GitHub-like, side-by-side diff per field: *Publicado* on the left, *Rascunho* on the right. Changed fields have the old value in red and the new one in green; a new item is all green (tagged *Novo*), a deletion all red (tagged *Exclusão*). Unchanged fields are collapsed under "N campos sem alteração". Icons show the icon and its name, colors a swatch and the hex, actions and types their Portuguese name, and the order the position (from 1). The item is only published after confirming.
+
+Reordering saves the new position in the draft of each item that moved; publishing one item applies only its own position (until all moved items are published, two items may share a position, and the API breaks the tie by id).
+
+![Publish dialog](docs/images/publish-dialog.png)
 
 ### Simulator
 
 The deployed app is shown in an iframe, inside a 390×844 phone frame (the same logical size as the app's `DeviceFrame`), next to the lists on screens 1200px wide and up. Below that, it opens through the "Simular" ("Simulate") button in the top bar.
 
-The simulator **only reloads through the reload button**, so as not to restart the app in the middle of a navigation. When reloaded, it shows what is already saved, as users see it. The app address comes from `--dart-define=APP_URL=...` (default `https://rppay.ronipaschoal.com.br`).
+The simulator **only reloads through the reload button**, so as not to restart the app in the middle of a navigation. The app address comes from `--dart-define=APP_URL=...` (default `https://rppay.ronipaschoal.com.br`).
+
+The **Rascunho | Publicado** toggle above the phone chooses what it shows:
+
+* **Rascunho** (default): the panel asks the API for a preview token (`POST /admin/preview-token`, read-only, valid for 1 hour) and loads `APP_URL?preview=<token>`. The app then reads the draft version of the menus (new items included, pending deletions left out) and doesn't touch its offline cache. Five minutes before the token expires, the panel gets a new one and reloads the app by itself.
+* **Publicado**: loads `APP_URL` as is, showing what users see today.
+
+The app asks for login inside the simulator too (it is the real app); the app account is separate from the panel's admin.
 
 ## 🔗 Related projects
 
@@ -102,8 +127,8 @@ lib/
 │   │   ├── app_icons.dart               # Icons the app knows (copy from rppay)
 │   │   ├── app_routes.dart              # Native pages the app can open
 │   │   └── web_view_hosts.dart          # Domains the app's webview opens (url check)
-│   ├── crud/                            # Shared CRUD
-│   │   ├── crud_repository.dart         # CrudEntity + CrudRepository (contracts)
+│   ├── crud/                            # Shared CRUD, with drafts
+│   │   ├── crud_repository.dart         # DraftStatus, CrudEntity + CrudRepository (contracts)
 │   │   ├── api_crud_repository.dart     # Implementation on top of /admin/<resource>
 │   │   ├── crud_cubit.dart
 │   │   └── crud_state.dart
@@ -112,7 +137,8 @@ lib/
 │   ├── theme/
 │   │   └── app_theme.dart
 │   └── widgets/
-│       ├── crud_list_view.dart          # Reorderable list with activate/edit/delete
+│       ├── crud_list_view.dart          # Reorderable list with activate/edit/delete and publish/discard
+│       ├── draft_diff.dart              # Status chip, side-by-side diff and publish dialog
 │       └── form_fields.dart             # Form dialog and option, icon and color fields
 │
 ├── features/                            # 📦 Modules organized by feature
@@ -132,10 +158,12 @@ lib/
 │   │   └── presentation/ (drawer_items_cubit, drawer_items_view, drawer_item_form_dialog)
 │   │
 │   ├── simulator/                       # 📱 Deployed app inside the phone frame
+│   │   ├── domain/      (preview_token_entity, preview_repository)
+│   │   ├── data/        (preview_token_model, preview_repository_impl)
 │   │   └── presentation/
 │   │       ├── cubits/  (simulator_cubit, simulator_state)
 │   │       └── views/
-│   │           ├── simulator_view.dart  # Frame, reload button and APP_URL
+│   │           ├── simulator_view.dart  # Frame, Rascunho | Publicado toggle, reload button and APP_URL
 │   │           └── widgets/             # app_frame: iframe on web, placeholder in tests
 │   │
 │   └── home/                            # 🏠 Tabs, simulator and log out button
@@ -144,7 +172,7 @@ lib/
 └── main.dart                            # 🎬 Entry point (runs App)
 ```
 
-Features without business rules or data access (`simulator`, `home`) only have `presentation/`.
+Features without business rules or data access (`home`) only have `presentation/`.
 
 Outside `lib/`, `web/.htaccess` is copied by `flutter build web` into `build/web/` and deployed with the panel.
 
@@ -236,13 +264,15 @@ flutter analyze
 flutter test
 ```
 
-There are 43 tests, in `test/`, mirroring the structure of `lib/`:
+There are 63 tests, in `test/`, mirroring the structure of `lib/`:
 
-* `core/crud/crud_cubit_test.dart`, `core/network/api_client_test.dart` and `core/constants/web_view_hosts_test.dart`
+* `core/crud/crud_cubit_test.dart` (including delete, publish and discard of drafts), `core/network/api_client_test.dart` and `core/constants/web_view_hosts_test.dart`
+* `core/widgets/draft_diff_test.dart`: status chips, diff of a changed, a new and a deleted item, publish dialog (loading, closing, error)
 * `features/auth/presentation/cubits/auth_cubit_test.dart`
 * `features/menus/data/models/menu_model_test.dart` and `features/drawer_items/data/models/drawer_item_model_test.dart`
-* `features/simulator/presentation/cubits/simulator_cubit_test.dart`
-* `widget_test.dart`: login, menu and side menu lists, webview url check in both forms (local error without calling the API, and the API's 422 under the field); simulator next to the lists on a wide screen
+* `features/simulator/presentation/cubits/simulator_cubit_test.dart`: draft and published modes, token reuse and automatic refresh, errors
+* `features/drafts_flow_test.dart`: publish, discard and undo deletion through the lists, against a fake API
+* `widget_test.dart`: login, menu and side menu lists, webview url check in both forms (local error without calling the API, and the API's 422 under the field); simulator (Rascunho | Publicado toggle) and next to the lists on a wide screen
 
 ## 🔄 CI/CD
 

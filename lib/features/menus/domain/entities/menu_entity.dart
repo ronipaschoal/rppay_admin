@@ -26,6 +26,12 @@ class MenuEntity extends CrudEntity {
   final String? url;
   @override
   final bool active;
+  @override
+  final int position;
+  @override
+  final DraftStatus status;
+  @override
+  final MenuEntity? published;
 
   const MenuEntity({
     this.id,
@@ -35,6 +41,9 @@ class MenuEntity extends CrudEntity {
     this.route,
     this.url,
     this.active = true,
+    this.position = 0,
+    this.status = DraftStatus.published,
+    this.published,
   });
 
   MenuEntity copyWith({bool? active}) => MenuEntity(
@@ -45,5 +54,8 @@ class MenuEntity extends CrudEntity {
     route: route,
     url: url,
     active: active ?? this.active,
+    position: position,
+    status: status,
+    published: published,
   );
 }

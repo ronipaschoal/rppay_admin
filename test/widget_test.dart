@@ -40,6 +40,10 @@ final _api = MockClient((request) async {
     ('GET', '/admin/drawer-items') => _json([
       {'id': 1, 'kind': 'divider', 'position': 0, 'active': true},
     ]),
+    ('POST', '/admin/preview-token') => _json({
+      'token': 'ptok',
+      'expiresAt': '2099-01-01T00:00:00Z',
+    }, 201),
     ('POST', '/admin/menus') => _json({
       'error': 'Dados inválidos',
       'fields': {'url': 'Mensagem de erro da API'},
@@ -129,7 +133,21 @@ void main() {
     await tester.tap(find.byTooltip('Simular'));
     await tester.pumpAndSettle();
     expect(find.text('Simulador'), findsOneWidget);
+    // Começa no rascunho, com o token de pré-visualização na url.
+    expect(
+      find.text('https://rppay.ronipaschoal.com.br?preview=ptok'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Publicado'));
+    await tester.pumpAndSettle();
     expect(find.text('https://rppay.ronipaschoal.com.br'), findsOneWidget);
+    expect(find.text('Publicado: o que o app mostra hoje.'), findsOneWidget);
+    await tester.tap(find.text('Rascunho'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('https://rppay.ronipaschoal.com.br?preview=ptok'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Fechar'));
     await tester.pumpAndSettle();
     expect(find.text('Simulador'), findsNothing);

@@ -6,8 +6,10 @@ import '../cubits/simulator_cubit.dart';
 import '../cubits/simulator_state.dart';
 import 'widgets/app_frame.dart';
 
-/// O app publicado dentro de uma moldura de celular. Só recarrega pelo
-/// botão "Recarregar", para não reiniciar o app no meio de uma navegação.
+/// O app dentro de uma moldura de celular, na versão em rascunho ou na
+/// publicada (botões "Rascunho | Publicado"). Só recarrega pelo botão
+/// "Recarregar" (ou, no rascunho, quando o token de pré-visualização vai
+/// vencer), para não reiniciar o app no meio de uma navegação.
 class SimulatorView extends StatelessWidget {
   const SimulatorView({super.key});
 
@@ -44,6 +46,27 @@ class SimulatorView extends StatelessWidget {
             ),
           ],
         ),
+        BlocBuilder<SimulatorCubit, SimulatorState>(
+          buildWhen: (previous, state) => previous.mode != state.mode,
+          builder: (context, state) => SegmentedButton<SimulatorMode>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: const [
+              ButtonSegment(
+                value: SimulatorMode.draft,
+                label: Text('Rascunho'),
+              ),
+              ButtonSegment(
+                value: SimulatorMode.published,
+                label: Text('Publicado'),
+              ),
+            ],
+            selected: {state.mode},
+            onSelectionChanged: (modes) =>
+                context.read<SimulatorCubit>().setMode(modes.first),
+          ),
+        ),
+        const SizedBox(height: 8),
         Expanded(
           child: FittedBox(
             child: Container(
@@ -67,10 +90,17 @@ class SimulatorView extends StatelessWidget {
                     children: [
                       Positioned.fill(
                         child: BlocBuilder<SimulatorCubit, SimulatorState>(
-                          builder: (context, state) => AppFrame(
-                            key: ValueKey(state.version),
-                            url: appUrl,
-                          ),
+                          builder: (context, state) => switch (state) {
+                            SimulatorState(:final url?) => AppFrame(
+                              key: ValueKey(state.version),
+                              url: url,
+                            ),
+                            SimulatorState(:final error?) => _Error(error),
+                            _ => const ColoredBox(
+                              color: Colors.white,
+                              child: Center(child: CircularProgressIndicator()),
+                            ),
+                          },
                         ),
                       ),
                       if (covered)
@@ -87,13 +117,53 @@ class SimulatorView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          'Toque em recarregar para ver as mudanças salvas.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        BlocBuilder<SimulatorCubit, SimulatorState>(
+          buildWhen: (previous, state) => previous.mode != state.mode,
+          builder: (context, state) => Text(
+            state.mode == SimulatorMode.draft
+                ? 'Rascunho: inclui o que ainda não foi publicado. '
+                      'Toque em recarregar para ver as mudanças salvas.'
+                : 'Publicado: o que o app mostra hoje.',
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
         ),
       ],
+    );
+  }
+}
+
+class _Error extends StatelessWidget {
+  final String message;
+
+  const _Error(this.message);
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Colors.white,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.error),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => context.read<SimulatorCubit>().reload(),
+                child: const Text('Tentar novamente'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import '../../../../core/crud/crud_repository.dart';
 import '../../domain/entities/menu_entity.dart';
 
 class MenuModel extends MenuEntity {
@@ -9,6 +10,9 @@ class MenuModel extends MenuEntity {
     super.route,
     super.url,
     super.active,
+    super.position,
+    super.status,
+    super.published,
   });
 
   /// `null` se o item não tiver o formato esperado.
@@ -30,6 +34,13 @@ class MenuModel extends MenuEntity {
         route: json['route'] as String?,
         url: json['url'] as String?,
         active: active,
+        position: json['position'] is int ? json['position'] as int : 0,
+        status: DraftStatus.fromApi(json['status']),
+        // A versão publicada vem sem id: usa o do item.
+        published: switch (json['published']) {
+          final Map published => fromJson({...published, 'id': id}),
+          _ => null,
+        },
       );
     }
     return null;

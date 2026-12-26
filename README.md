@@ -1,57 +1,229 @@
 # RP Pay Admin
 
-Painel web para editar os itens da barra inferior e do menu lateral (drawer)
-do app [RP Pay](https://github.com/ronipaschoal/rppay). Os dados ficam na
-`rppay_api` (PHP + MySQL); o app só lê, este painel edita.
+**Flutter** web panel for editing the bottom bar items and the side menu (drawer) items of the [RP Pay](https://github.com/ronipaschoal/rppay) app. It is part of the same **personal study of Flutter and Artificial Intelligence** and follows the same architecture as the app.
 
-Publicado em `https://admin.rppay.ronipaschoal.com.br`.
+Deployed at [`https://admin.rppay.ronipaschoal.com.br`](https://admin.rppay.ronipaschoal.com.br).
 
-## O que dá para fazer
+> 🚧 **Project in development**
+>
+> This project is used as a lab, together with the app and the API, and may change as the study evolves.
 
-- Entrar com usuário e senha (a sessão dura 12 horas e sobrevive a um
-  recarregamento da página).
-- **Barra inferior:** criar, editar, excluir, reordenar (arrastando) e
-  ativar/desativar menus do tipo página do app, página web ou "abre o menu
-  lateral".
-- **Menu lateral:** o mesmo para itens, títulos de seção e divisores. Cada
-  item tem texto, ícone, cor e uma ação: abrir aba, abrir página web no app,
-  abrir link fora do app, mostrar mensagem ou sair da conta.
+## 📱 About the project
 
-Itens desativados somem do app sem serem excluídos. O app carrega os menus
-ao abrir: as mudanças aparecem na próxima vez que ele for aberto.
+The data lives in [`rppay_api`](https://github.com/ronipaschoal/rppay_api) (PHP + MySQL): the app only reads it, this panel edits it.
 
-**Simulador:** o app publicado aparece numa moldura de celular ao lado das
-listas (em telas a partir de 1200px; abaixo disso, pelo botão "Simular" na
-barra do topo). Ele só recarrega pelo botão de recarregar, e então mostra
-o que já está salvo, como os usuários veem. O endereço do app vem de
-`--dart-define=APP_URL=...` (padrão `https://rppay.ronipaschoal.com.br`).
+Currently, the project includes:
 
-## Arquitetura
+* **Login** with username and password. The session lasts 12 hours and survives a page reload. If the API rejects the token (session expired or ended), the panel goes back to the login screen.
+* **Barra inferior** ("Bottom bar"): create, edit, delete, reorder (by dragging) and activate/deactivate menus of the app page, web page or "abre o menu lateral" ("opens the side menu") type.
+* **Menu lateral** ("Side menu"): the same for items, section titles and dividers. Each item has a text, an icon, a color and an action: open a tab, open a web page in the app, open a link outside the app, show a message or log out.
+* **Simulator:** the deployed app inside a phone frame, to see the result of the changes.
+* API validation errors shown on the matching form field.
 
-Mesma do `rppay`: Feature-First (`auth`, `menus`, `drawer_items`, `simulator`, `home`)
-com Cubit. O CRUD comum fica em `lib/core/crud/` (`CrudRepository`,
-`ApiCrudRepository`, `CrudCubit`) e `lib/core/widgets/crud_list_view.dart`;
-cada feature define a entidade, o modelo JSON e o formulário.
+Deactivated items disappear from the app without being deleted. The app loads the menus on startup: changes show up the next time it is opened.
 
-`lib/core/constants/app_icons.dart` e `app_routes.dart` espelham o que o app
-conhece: um ícone ou página nova precisa ser registrado nos dois projetos.
+### Simulator
 
-## Rodando localmente
+The deployed app is shown in an iframe, inside a 390×844 phone frame (the same logical size as the app's `DeviceFrame`), next to the lists on screens 1200px wide and up. Below that, it opens through the "Simular" ("Simulate") button in the top bar.
 
-Com a `rppay_api` rodando em `http://127.0.0.1:8000` e
-`http://localhost:8081` em `allowed_origins` no `config.php` dela:
+The simulator **only reloads through the reload button**, so as not to restart the app in the middle of a navigation. When reloaded, it shows what is already saved, as users see it. The app address comes from `--dart-define=APP_URL=...` (default `https://rppay.ronipaschoal.com.br`).
+
+## 🔗 Related projects
+
+RP Pay is split into three repositories:
+
+| Project | What it does | Relation to this panel |
+| ------- | ------------ | ---------------------- |
+| [`rppay`](https://github.com/ronipaschoal/rppay) | Flutter app (the fictional bank) | Reads the menus and items the panel edits; shown in the simulator |
+| [`rppay_api`](https://github.com/ronipaschoal/rppay_api) | PHP + MySQL API | The panel logs in and edits through the `/admin` routes |
+| [`rppay_admin`](https://github.com/ronipaschoal/rppay_admin) | This panel | – |
+
+```text
+rppay (app) ──GET /menus, /drawer-items──▶ rppay_api ◀──/admin/... (token)── rppay_admin (panel)
+     ▲                                                                              │
+     └────────────────────────────── simulator iframe ──────────────────────────────┘
+```
+
+`lib/core/constants/app_icons.dart` and `app_routes.dart` mirror what the app knows (icons by name and the native pages `home` and `pix`): a new icon or page must be registered in both projects.
+
+## 🏗️ Architecture
+
+The project uses the same architecture as `rppay`: **MVVM** with a **Feature-First** organization, `presentation/`, `domain/` and `data/` layers in each feature, and state management with **Cubit**.
+
+What is specific to the panel is the **shared CRUD** in `lib/core/crud/`, used by menus and drawer items:
+
+* **`CrudEntity`** and **`CrudRepository`**: the contract for an editable item (id, active) and for the list, create, edit, delete and reorder operations.
+* **`ApiCrudRepository`**: implementation on top of the API's `/admin/<resource>` routes.
+* **`CrudCubit`**: lists, saves, deletes, activates/deactivates and reorders. Reordering shows up immediately and reverts to the previous order if the API fails.
+* **`CrudListView`** (`lib/core/widgets/crud_list_view.dart`): the reorderable list with the activate, edit and delete buttons (with confirmation).
+
+Each feature only defines its entity, its JSON model and its form.
+
+A single **`ApiClient`** (`lib/core/network/api_client.dart`) is shared by the features. It stores the token, sends it as `Authorization: Bearer` and notifies `AuthCubit` when the API responds 401.
+
+### SOLID principles
+
+* **S — Single Responsibility**: `views/` only builds the interface, `cubits/` only manages state, `domain/` only defines entities and contracts, `data/` only accesses the API.
+* **O — Open/Closed**: a new editable resource reuses `CrudCubit`, `ApiCrudRepository` and `CrudListView` without modifying them.
+* **L — Liskov Substitution**: any implementation of the contract can substitute the real one without breaking the Cubit. The tests use fake repositories in place of `ApiCrudRepository` and `AuthRepositoryImpl`.
+* **I — Interface Segregation**: each feature has its own repository (`MenusRepository`, `DrawerItemsRepository`, `AuthRepository`).
+* **D — Dependency Inversion**: Cubits depend on the abstractions in `domain/repositories/`, received through the constructor.
+
+## 📂 Project structure
+
+```text
+lib/
+├── app/
+│   └── app.dart                         # 🧩 MaterialApp, shared ApiClient and AuthCubit (login or home)
+│
+├── core/                                # 🌐 Global, shared layer
+│   ├── constants/
+│   │   ├── app_colors.dart              # Color palette
+│   │   ├── app_icons.dart               # Icons the app knows (copy from rppay)
+│   │   └── app_routes.dart              # Native pages the app can open
+│   ├── crud/                            # Shared CRUD
+│   │   ├── crud_repository.dart         # CrudEntity + CrudRepository (contracts)
+│   │   ├── api_crud_repository.dart     # Implementation on top of /admin/<resource>
+│   │   ├── crud_cubit.dart
+│   │   └── crud_state.dart
+│   ├── network/
+│   │   └── api_client.dart              # rppay_api client (token, errors, API_BASE_URL)
+│   ├── theme/
+│   │   └── app_theme.dart
+│   └── widgets/
+│       ├── crud_list_view.dart          # Reorderable list with activate/edit/delete
+│       └── form_fields.dart             # Form dialog and option, icon and color fields
+│
+├── features/                            # 📦 Modules organized by feature
+│   ├── auth/                            # 🔐 Login, logout and session saved in the browser
+│   │   ├── domain/      (session_entity, auth_repository)
+│   │   ├── data/        (session_model, auth_repository_impl)
+│   │   └── presentation/ (auth_cubit, auth_state, login_view)
+│   │
+│   ├── menus/                           # ⬇️ Bottom bar
+│   │   ├── domain/      (menu_entity, menus_repository)
+│   │   ├── data/        (menu_model, menus_repository_impl)
+│   │   └── presentation/ (menus_cubit, menus_view, menu_form_dialog)
+│   │
+│   ├── drawer_items/                    # ☰ Side menu
+│   │   ├── domain/      (drawer_item_entity, drawer_items_repository)
+│   │   ├── data/        (drawer_item_model, drawer_items_repository_impl)
+│   │   └── presentation/ (drawer_items_cubit, drawer_items_view, drawer_item_form_dialog)
+│   │
+│   ├── simulator/                       # 📱 Deployed app inside the phone frame
+│   │   └── presentation/
+│   │       ├── cubits/  (simulator_cubit, simulator_state)
+│   │       └── views/
+│   │           ├── simulator_view.dart  # Frame, reload button and APP_URL
+│   │           └── widgets/             # app_frame: iframe on web, placeholder in tests
+│   │
+│   └── home/                            # 🏠 Tabs, simulator and log out button
+│       └── presentation/views/home_view.dart
+│
+└── main.dart                            # 🎬 Entry point (runs App)
+```
+
+Features without business rules or data access (`simulator`, `home`) only have `presentation/`.
+
+## 🛠️ Technologies
+
+| Technology | Usage |
+| ---------- | ----- |
+| Flutter (web) | Main framework |
+| Dart | Language |
+| `flutter_bloc` / Cubit | State management |
+| `equatable` | State comparison |
+| `http` | Calls to `rppay_api` |
+| `shared_preferences` | Session saved in the browser |
+| `web` | Simulator iframe |
+| `pointer_interceptor` | Keeps dialogs clickable on top of the iframe |
+| `bloc_test` | Cubit tests |
+| Claude Code | Development support with AI |
+
+**Flutter:** `3.44` · **Dart SDK:** `^3.12.0`
+
+## 🤖 Artificial Intelligence
+
+Like the app, this panel was developed with the support of **Claude Code**, as a study and implementation tool, while maintaining technical ownership of the decisions and code produced.
+
+## 🚀 Getting started
+
+### Prerequisites
+
+* Flutter 3.44 with web support
+* Google Chrome
+* [`rppay_api`](https://github.com/ronipaschoal/rppay_api) running (locally or the deployed one) and an admin user
+
+### Running the project
+
+Clone the repository and install the dependencies:
+
+```bash
+git clone https://github.com/ronipaschoal/rppay_admin.git
+cd rppay_admin
+flutter pub get
+```
+
+With `rppay_api` running at `http://127.0.0.1:8000` and `http://localhost:8081` in `allowed_origins` in its `config.php`:
 
 ```bash
 flutter run -d chrome --web-port 8081 \
   --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
-Para o simulador mostrar o app local (rodando, por exemplo, em
-`http://localhost:8082` contra a mesma API), acrescente
-`--dart-define=APP_URL=http://localhost:8082`.
+### `--dart-define` options
 
-## Deploy
+| Option | Default | Usage |
+| ------ | ------- | ----- |
+| `API_BASE_URL` | `https://api.rppay.ronipaschoal.com.br` | `rppay_api` address |
+| `APP_URL` | `https://rppay.ronipaschoal.com.br` | App shown in the simulator |
 
-Push na `main` roda análise, testes e build, e envia `build/web` por FTP.
-Secrets: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` (conta FTP da pasta do
-subdomínio `admin.rppay`).
+For the simulator to show the local app (running, for example, at `http://localhost:8082` against the same API), add `--dart-define=APP_URL=http://localhost:8082`.
+
+## 🧪 Tests
+
+```bash
+flutter analyze
+flutter test
+```
+
+There are 31 tests, in `test/`, mirroring the structure of `lib/`:
+
+* `core/crud/crud_cubit_test.dart` and `core/network/api_client_test.dart`
+* `features/auth/presentation/cubits/auth_cubit_test.dart`
+* `features/menus/data/models/menu_model_test.dart` and `features/drawer_items/data/models/drawer_item_model_test.dart`
+* `features/simulator/presentation/cubits/simulator_cubit_test.dart`
+* `widget_test.dart`: login, menu list and validation error in the form; simulator next to the lists on a wide screen
+
+## 🔄 CI/CD
+
+The `.github/workflows/main.yaml` workflow runs on push and pull request to `main`, and can also be run manually:
+
+1. **Build**: with Flutter 3.44.0, runs `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build web --release`.
+2. **Deploy** (only outside pull requests): uploads `build/web` via FTP. Two deploys never run at the same time.
+
+### GitHub Actions secrets
+
+| Secret | Example |
+| --- | --- |
+| `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` | FTP account for the `admin.rppay` subdomain folder |
+
+The build uses the default values of `API_BASE_URL` and `APP_URL`. The panel's origin (`https://admin.rppay.ronipaschoal.com.br`) must be in the `ADMIN_ORIGINS` secret of `rppay_api`, and the first admin is created through the API's `/admin/setup` route (see the [`rppay_api`](https://github.com/ronipaschoal/rppay_api#first-deployment) README).
+
+## 📌 Status
+
+**In development 🚧**
+
+This project is a personal lab and may undergo architecture, implementation, and feature changes as new concepts are studied and applied.
+
+---
+
+## 👨‍💻 Author
+
+**Roni Paschoal**
+
+Software Developer with experience building applications using Flutter and other software development technologies.
+
+[GitHub](https://github.com/ronipaschoal)
+
+[LinkedIn](https://www.linkedin.com/in/roni-paschoal/)

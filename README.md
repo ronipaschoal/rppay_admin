@@ -19,6 +19,8 @@ Currently, the project includes:
 * **Menu lateral** ("Side menu"): the same for items, section titles and dividers. Each item has a text, an icon, a color and an action: open a tab, open a web page in the app, open a link outside the app, show a message or log out.
 * **Simulator:** the deployed app inside a phone frame, to see the result of the changes.
 * API validation errors shown on the matching form field.
+* Webview urls (a "Página web" menu, or a side menu item that opens a web page in the app) checked before saving: they must be `https` and from a domain the app opens. The allowed domains are listed under the field.
+* `web/.htaccess` with HTTPS redirect and security headers (see [Security](#-security)).
 
 Deactivated items disappear from the app without being deleted. The app loads the menus on startup: changes show up the next time it is opened.
 
@@ -80,7 +82,8 @@ lib/
 │   ├── constants/
 │   │   ├── app_colors.dart              # Color palette
 │   │   ├── app_icons.dart               # Icons the app knows (copy from rppay)
-│   │   └── app_routes.dart              # Native pages the app can open
+│   │   ├── app_routes.dart              # Native pages the app can open
+│   │   └── web_view_hosts.dart          # Domains the app's webview opens (url check)
 │   ├── crud/                            # Shared CRUD
 │   │   ├── crud_repository.dart         # CrudEntity + CrudRepository (contracts)
 │   │   ├── api_crud_repository.dart     # Implementation on top of /admin/<resource>
@@ -124,6 +127,34 @@ lib/
 ```
 
 Features without business rules or data access (`simulator`, `home`) only have `presentation/`.
+
+Outside `lib/`, `web/.htaccess` is copied by `flutter build web` into `build/web/` and deployed with the panel.
+
+## 🔒 Security
+
+### Webview url allowlist
+
+The app only opens webviews whose host is in `WebViewConstants.allowedHosts` ([`rppay`](https://github.com/ronipaschoal/rppay), `lib/core/constants/web_view_constants.dart`). So that an item isn't saved and then silently not opened, the menu and side menu forms check the url before calling the API: it must be `https` and its host must be in `WebViewHosts.allowed` (`lib/core/constants/web_view_hosts.dart`), with the app's rules (exact host, or `*.example.com` for any subdomain, not the bare domain). Placeholders such as `{user.firstName}` are accepted in the path and query, not in the host. Today the list is:
+
+* `webview.ronipaschoal.com.br`
+
+Otherwise the error shows under the field and nothing is sent. The API (`WebViewHosts::ALLOWED` in `rppay_api`) checks the same list and answers 422; that message also shows under the field. **The three lists (app, API and panel) must change together.** External links (`Abrir link fora do app`) are not limited to that list, and items saved before this check are not changed.
+
+### `web/.htaccess`
+
+* Redirects HTTP to HTTPS (301, same host and path), except `/.well-known/`, so the hosting's certificate validation (AutoSSL) keeps working.
+* Blocks downloading `.ftp-deploy-sync-state.json` (the FTP deploy state file) and turns off directory listings.
+* Sends these headers:
+
+  | Header | Value |
+  | ------ | ----- |
+  | `Content-Security-Policy` | `default-src 'self'`; scripts from `'self'` and `https://www.gstatic.com` (CanvasKit) with `'wasm-unsafe-eval'`; `connect-src` to `'self'`, the API (`https://api.rppay.ronipaschoal.com.br`), `https://www.gstatic.com` and `https://fonts.gstatic.com`; fonts from `https://fonts.gstatic.com`; `frame-src https://rppay.ronipaschoal.com.br` (the app in the simulator); `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'` |
+  | `X-Frame-Options` | `DENY` |
+  | `Strict-Transport-Security` | `max-age=31536000` (only on HTTPS responses) |
+  | `Referrer-Policy` | `strict-origin-when-cross-origin` |
+  | `X-Content-Type-Options` | `nosniff` |
+
+If `API_BASE_URL` or `APP_URL` change for the deployed build, update `connect-src` / `frame-src` too, or the browser blocks the calls and the simulator.
 
 ## 🛠️ Technologies
 
@@ -187,19 +218,19 @@ flutter analyze
 flutter test
 ```
 
-There are 31 tests, in `test/`, mirroring the structure of `lib/`:
+There are 43 tests, in `test/`, mirroring the structure of `lib/`:
 
-* `core/crud/crud_cubit_test.dart` and `core/network/api_client_test.dart`
+* `core/crud/crud_cubit_test.dart`, `core/network/api_client_test.dart` and `core/constants/web_view_hosts_test.dart`
 * `features/auth/presentation/cubits/auth_cubit_test.dart`
 * `features/menus/data/models/menu_model_test.dart` and `features/drawer_items/data/models/drawer_item_model_test.dart`
 * `features/simulator/presentation/cubits/simulator_cubit_test.dart`
-* `widget_test.dart`: login, menu list and validation error in the form; simulator next to the lists on a wide screen
+* `widget_test.dart`: login, menu and side menu lists, webview url check in both forms (local error without calling the API, and the API's 422 under the field); simulator next to the lists on a wide screen
 
 ## 🔄 CI/CD
 
 The `.github/workflows/main.yaml` workflow runs on push and pull request to `main`, and can also be run manually:
 
-1. **Build**: with Flutter 3.44.0, runs `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build web --release`.
+1. **Build**: with Flutter 3.44.0, runs `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build web --release`. The `build/web` artifact is uploaded with `include-hidden-files: true`, since `upload-artifact` skips hidden files by default and would leave `.htaccess` out.
 2. **Deploy** (only outside pull requests): uploads `build/web` via FTP. Two deploys never run at the same time.
 
 ### GitHub Actions secrets

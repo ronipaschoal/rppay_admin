@@ -5,14 +5,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rppay_admin/app/app.dart';
+import 'package:rppay_admin/core/constants/web_view_hosts.dart';
 import 'package:rppay_admin/core/network/api_client.dart';
+import 'package:rppay_admin/features/drawer_items/domain/entities/drawer_item_entity.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 http.Response _json(Object body, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
+/// Requisições de escrita (POST/PUT) que chegaram à API falsa.
+final _writes = <String>[];
+
 /// Responde como a `rppay_api` com um menu e um item de drawer.
 final _api = MockClient((request) async {
+  if (request.method == 'POST' && request.url.path != '/admin/login') {
+    _writes.add('${request.method} ${request.url.path}');
+  }
   return switch ((request.method, request.url.path)) {
     ('POST', '/admin/login') => _json({
       'token': 'tok',
@@ -34,14 +42,14 @@ final _api = MockClient((request) async {
     ]),
     ('POST', '/admin/menus') => _json({
       'error': 'Dados inválidos',
-      'fields': {'url': 'Informe uma url http(s) válida'},
+      'fields': {'url': 'Mensagem de erro da API'},
     }, 422),
     _ => _json({'error': 'Rota não encontrada'}, 404),
   };
 });
 
 void main() {
-  testWidgets('login, lista de menus e erro de validação no formulário', (
+  testWidgets('login, listas e validação da url de webview nos formulários', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -60,16 +68,34 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Página do app: Início'), findsOneWidget);
 
-    // Erro por campo da API aparece no campo do formulário.
+    // Url de webview: domínios liberados como ajuda do campo.
+    _writes.clear();
     await tester.tap(find.text('Novo menu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Página do app').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Página web').last);
     await tester.pumpAndSettle();
+    expect(find.text(WebViewHosts.helperText), findsOneWidget);
+    final urlField = find.widgetWithText(TextField, 'Url');
+
+    // Domínio fora da lista: erro no campo, sem chamar a API.
+    await tester.enterText(urlField, 'https://example.com/ajuda');
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
-    expect(find.text('Informe uma url http(s) válida'), findsOneWidget);
+    expect(find.text(WebViewHosts.invalidMessage), findsOneWidget);
+    expect(_writes, isEmpty);
+
+    // Url liberada vai para a API, e o erro 422 dela aparece no campo.
+    await tester.enterText(
+      urlField,
+      'https://webview.ronipaschoal.com.br/ajuda?u={user.name}',
+    );
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(_writes, ['POST /admin/menus']);
+    expect(find.text('Mensagem de erro da API'), findsOneWidget);
+    expect(find.text(WebViewHosts.invalidMessage), findsNothing);
     expect(find.byType(AlertDialog), findsOneWidget);
 
     // Aba do menu lateral.
@@ -78,6 +104,26 @@ void main() {
     await tester.tap(find.text('Menu lateral'));
     await tester.pumpAndSettle();
     expect(find.text('— Divisor —'), findsOneWidget);
+
+    // Item que abre webview com http (sem s): erro no campo, sem chamar a API.
+    _writes.clear();
+    await tester.tap(find.text('Novo item'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<DrawerItemAction>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abrir página web no app').last);
+    await tester.pumpAndSettle();
+    expect(find.text(WebViewHosts.helperText), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Url'),
+      'http://webview.ronipaschoal.com.br/ajuda',
+    );
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.text(WebViewHosts.invalidMessage), findsOneWidget);
+    expect(_writes, isEmpty);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
 
     // Simulador: na tela estreita do teste, abre pelo botão.
     await tester.tap(find.byTooltip('Simular'));

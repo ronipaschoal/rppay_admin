@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/constants/web_view_hosts.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/widgets/form_fields.dart';
 import '../../domain/entities/drawer_item_entity.dart';
 import '../cubits/drawer_items_cubit.dart';
@@ -44,22 +46,33 @@ class _DrawerItemFormDialogState extends State<DrawerItemFormDialog> {
     _ => _value.text.trim(),
   };
 
+  /// Recusa antes de chamar a API uma url que o app não abriria.
+  Future<ApiException?> _save() async {
+    if (_kind == DrawerItemKind.item && _action == DrawerItemAction.webview) {
+      final error = WebViewHosts.validate(_value.text);
+      if (error != null) {
+        return ApiException('Dados inválidos', fields: {'actionValue': error});
+      }
+    }
+    return widget.cubit.save(
+      DrawerItemEntity(
+        id: widget.initial?.id,
+        kind: _kind,
+        label: _label.text,
+        icon: _icon,
+        color: _color,
+        action: _action,
+        actionValue: _actionValue,
+        active: widget.initial?.active ?? true,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return FormDialog(
       title: widget.initial == null ? 'Novo item' : 'Editar item',
-      onSave: () => widget.cubit.save(
-        DrawerItemEntity(
-          id: widget.initial?.id,
-          kind: _kind,
-          label: _label.text,
-          icon: _icon,
-          color: _color,
-          action: _action,
-          actionValue: _actionValue,
-          active: widget.initial?.active ?? true,
-        ),
-      ),
+      onSave: _save,
       fields: (errors) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -127,8 +140,7 @@ class _DrawerItemFormDialogState extends State<DrawerItemFormDialog> {
             'Url',
             error: error,
             hint: _action == DrawerItemAction.webview
-                ? 'Aceita {user.name}, {user.firstName}, {user.agency} e '
-                      '{user.account}. O host precisa estar liberado no app.'
+                ? WebViewHosts.helperText
                 : 'Aceita {user.name}, {user.firstName}, {user.agency} e '
                       '{user.account}.',
           ),

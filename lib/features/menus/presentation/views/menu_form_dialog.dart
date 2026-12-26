@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/constants/web_view_hosts.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/widgets/form_fields.dart';
 import '../../domain/entities/menu_entity.dart';
 import '../cubits/menus_cubit.dart';
@@ -30,21 +32,32 @@ class _MenuFormDialogState extends State<MenuFormDialog> {
     super.dispose();
   }
 
+  /// Recusa antes de chamar a API uma url que o app não abriria.
+  Future<ApiException?> _save() async {
+    if (_type == MenuType.webview) {
+      final error = WebViewHosts.validate(_url.text);
+      if (error != null) {
+        return ApiException('Dados inválidos', fields: {'url': error});
+      }
+    }
+    return widget.cubit.save(
+      MenuEntity(
+        id: widget.initial?.id,
+        type: _type,
+        label: _label.text,
+        icon: _icon ?? '',
+        route: _route,
+        url: _url.text.trim(),
+        active: widget.initial?.active ?? true,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return FormDialog(
       title: widget.initial == null ? 'Novo menu' : 'Editar menu',
-      onSave: () => widget.cubit.save(
-        MenuEntity(
-          id: widget.initial?.id,
-          type: _type,
-          label: _label.text,
-          icon: _icon ?? '',
-          route: _route,
-          url: _url.text.trim(),
-          active: widget.initial?.active ?? true,
-        ),
-      ),
+      onSave: _save,
       fields: (errors) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -85,9 +98,7 @@ class _MenuFormDialogState extends State<MenuFormDialog> {
               decoration: fieldDecoration(
                 'Url',
                 error: errors['url'],
-                hint:
-                    'Aceita {user.name}, {user.firstName}, {user.agency} e '
-                    '{user.account}. O host precisa estar liberado no app.',
+                hint: WebViewHosts.helperText,
               ),
             ),
           ],

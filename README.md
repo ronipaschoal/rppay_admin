@@ -21,7 +21,7 @@ Currently, the project includes:
 * **Simulator:** the deployed app inside a phone frame, showing the draft or the published version.
 * API validation errors shown on the matching form field.
 * Webview urls (a "Página web" menu, or a side menu item that opens a web page in the app) checked before saving: they must be `https` and from a domain the app opens. The allowed domains are listed under the field.
-* `web/.htaccess` with HTTPS redirect and security headers (see [Security](#-security)).
+* `web/.htaccess` with HTTPS redirect, security headers and `no-cache` for the HTML (see [Security](#-security)).
 
 Deactivated items disappear from the app without being deleted (after publishing). The app loads the menus on startup: published changes show up the next time it is opened.
 
@@ -193,6 +193,7 @@ Otherwise the error shows under the field and nothing is sent. The API (`WebView
 ### `web/.htaccess`
 
 * Redirects HTTP to HTTPS (301, same host and path), except `/.well-known/`, so the hosting's certificate validation (AutoSSL) keeps working.
+* Sends `Cache-Control: no-cache` for the HTML (`/` and `index.html`, and any other `text/html` response) and for `flutter_bootstrap.js`, `flutter_service_worker.js`, `version.json` and `manifest.json`, so the browser always revalidates them (a 304 when unchanged) and never reuses a stale `index.html` with old headers (such as an old CSP); the other assets keep the default caching.
 * Blocks downloading `.ftp-deploy-sync-state.json` (the FTP deploy state file) and turns off directory listings.
 * Sends these headers:
 

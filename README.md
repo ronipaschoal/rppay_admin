@@ -48,6 +48,24 @@ rppay (app) ──GET /menus, /drawer-items──▶ rppay_api ◀──/admin/.
 
 `lib/core/constants/app_icons.dart` and `app_routes.dart` mirror what the app knows (icons by name and the native pages `home` and `pix`): a new icon or page must be registered in both projects.
 
+## 🖼️ Screenshots
+
+### Login
+
+![Login](docs/images/login.png)
+
+### Bottom bar
+
+![Bottom bar](docs/images/menus.png)
+
+### Side menu
+
+![Side menu](docs/images/drawer-items.png)
+
+### Edit form
+
+![Edit form](docs/images/edit-form.png)
+
 ## 🏗️ Architecture
 
 The project uses the same architecture as `rppay`: **MVVM** with a **Feature-First** organization, `presentation/`, `domain/` and `data/` layers in each feature, and state management with **Cubit**.

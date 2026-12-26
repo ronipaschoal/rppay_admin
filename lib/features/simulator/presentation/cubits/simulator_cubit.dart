@@ -10,9 +10,13 @@ import 'simulator_state.dart';
 ///
 /// Começa no app do ambiente deste admin ([SimulatorApps.home]) e pode
 /// trocar para o do outro ambiente ([setEnv]). No modo rascunho, gera um
-/// token de pré-visualização e carrega `appUrl?preview=<token>`; um pouco
-/// antes de o token vencer ([refreshBefore]), gera outro e recarrega o app
-/// sozinho, para a pré-visualização não expirar com o simulador aberto.
+/// token de pré-visualização e carrega `appUrl?preview=<token>`.
+///
+/// Só recarrega por ação de quem usa o admin ([reload], [setMode],
+/// [setEnv]), nunca sozinho, para não reiniciar o app no meio de uma
+/// navegação. Quando o token vence, o estado passa a
+/// [SimulatorState.expired] (o simulador mostra um aviso), sem gerar outro
+/// token nem recarregar; o próximo carregamento gera um token novo.
 ///
 /// O rascunho só existe no app deste ambiente (o token vem da API deste
 /// admin): no outro, o simulador mostra o publicado, e volta ao modo
@@ -20,11 +24,14 @@ import 'simulator_state.dart';
 class SimulatorCubit extends Cubit<SimulatorState> {
   final PreviewRepository repository;
   final SimulatorApps apps;
+
+  /// Um token que vence em menos que isto não é reaproveitado: o próximo
+  /// carregamento gera outro.
   final Duration refreshBefore;
   final DateTime Function() _now;
 
   PreviewTokenEntity? _token;
-  Timer? _refreshTimer;
+  Timer? _expiryTimer;
 
   /// Modo escolhido para o app deste ambiente.
   SimulatorMode _homeMode = SimulatorMode.draft;
@@ -65,7 +72,6 @@ class SimulatorCubit extends Cubit<SimulatorState> {
   Future<void> _load(AppEnvironment env, SimulatorMode mode) async {
     final version = state.version + 1;
     if (mode == SimulatorMode.published) {
-      _cancelRefresh();
       emit(
         SimulatorState(
           env: env,
@@ -120,30 +126,44 @@ class SimulatorCubit extends Cubit<SimulatorState> {
       return token;
     }
     final fresh = _token = await repository.createToken();
-    _scheduleRefresh(fresh);
+    _watchExpiry(fresh);
     return fresh;
   }
 
-  void _scheduleRefresh(PreviewTokenEntity token) {
-    _cancelRefresh();
+  /// Quando [token] vence, marca o rascunho aberto como expirado. Só muda
+  /// o estado: não gera token nem recarrega o app.
+  void _watchExpiry(PreviewTokenEntity token) {
+    _cancelExpiry();
     // Ao menos [refreshBefore] de espera: com o relógio local adiantado, o
-    // token pareceria sempre vencido e o app recarregaria sem parar.
-    var wait = token.expiresAt.difference(_now()) - refreshBefore;
+    // token pareceria vencido assim que chega.
+    var wait = token.expiresAt.difference(_now());
     if (wait < refreshBefore) wait = refreshBefore;
-    _refreshTimer = Timer(wait, () {
+    _expiryTimer = Timer(wait, () {
+      if (isClosed || !identical(_token, token)) return;
       _token = null;
-      if (!isClosed && state.mode == SimulatorMode.draft) reload();
+      final current = state;
+      if (current.mode == SimulatorMode.draft && current.url != null) {
+        emit(
+          SimulatorState(
+            env: current.env,
+            mode: current.mode,
+            version: current.version,
+            url: current.url,
+            expired: true,
+          ),
+        );
+      }
     });
   }
 
-  void _cancelRefresh() {
-    _refreshTimer?.cancel();
-    _refreshTimer = null;
+  void _cancelExpiry() {
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
   }
 
   @override
   Future<void> close() {
-    _cancelRefresh();
+    _cancelExpiry();
     return super.close();
   }
 }

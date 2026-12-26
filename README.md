@@ -18,10 +18,10 @@ Currently, the project includes:
 * **Barra inferior** ("Bottom bar"): create, edit, delete, reorder (by dragging) and activate/deactivate menus of the app page, web page or "abre o menu lateral" ("opens the side menu") type.
 * **Menu lateral** ("Side menu"): the same for items, section titles and dividers. Each item has a text, an icon, a color and an action: open a tab, open a web page in the app, open a link outside the app, show a message or log out.
 * **Drafts and publishing:** every change (create, edit, delete, reorder, activate/deactivate) is a draft. The app only sees it after the item is published, item by item, from a dialog that shows the published version and the draft side by side (see [Drafts and publishing](#drafts-and-publishing)).
-* **Simulator:** the deployed app inside a phone frame, showing the draft or the published version.
+* **Simulator:** the deployed app (production or dev) inside a phone frame, showing the draft or the published version (see [Simulator](#simulator)).
 * API validation errors shown on the matching form field.
 * Webview urls (a "Página web" menu, or a side menu item that opens a web page in the app) checked before saving: they must be `https` and from a domain the app opens. The allowed domains are listed under the field.
-* `web/.htaccess` with HTTPS redirect and security headers (see [Security](#-security)).
+* `web/.htaccess` with HTTPS redirect, security headers and `no-cache` for the HTML (see [Security](#-security)).
 
 Deactivated items disappear from the app without being deleted (after publishing). The app loads the menus on startup: published changes show up the next time it is opened.
 
@@ -46,13 +46,13 @@ Reordering saves the new position in the draft of each item that moved; publishi
 
 The deployed app is shown in an iframe, inside a 390×844 phone frame (the same logical size as the app's `DeviceFrame`), next to the lists on screens 1200px wide and up. Below that, it opens through the "Simular" ("Simulate") button in the top bar.
 
-The simulator **only reloads through the reload button**, so as not to restart the app in the middle of a navigation.
+The simulator **only reloads through the reload button** (or when you switch the **Produção | Dev** or **Rascunho | Publicado** toggles below); saving, publishing or discarding an item doesn't reload it, and neither does time passing, so as not to restart the app in the middle of a navigation.
 
 Two toggles above the phone choose what it shows:
 
 * **Produção | Dev**: which app, `https://rppay.ronipaschoal.com.br` or `https://dev.rppay.ronipaschoal.com.br` (from either panel). It starts on the app of the panel's own environment. A chip above the phone names the app being shown (Produção in blue, Dev in orange, like the badge on the dev app icon) next to its host. The choice lasts while the panel is open (it resets on reload or logout).
 * **Rascunho | Publicado**: which version of that app.
-  * **Rascunho** (default): the panel asks the API for a preview token (`POST /admin/preview-token`, read-only, valid for 1 hour) and loads `<app>?preview=<token>`. The app then reads the draft version of the menus (new items included, pending deletions left out) and doesn't touch its offline cache. Five minutes before the token expires, the panel gets a new one and reloads the app by itself.
+  * **Rascunho** (default): the panel asks the API for a preview token (`POST /admin/preview-token`, read-only, valid for 1 hour) and loads `<app>?preview=<token>`. The app then reads the draft version of the menus (new items included, pending deletions left out) and doesn't touch its offline cache. When the token expires, the panel does **not** renew it or reload the app: a notice above the phone says "Pré-visualização expirada — recarregue o simulador", with a **Recarregar** button (same as the reload arrow). Reloading gets a new token (also when the current one has less than 5 minutes left) and clears the notice. The app itself shows the same message if the API rejects the expired token (401).
   * **Publicado**: loads the app as is, showing what users see today.
 
 The draft only exists for the app of the panel's own environment: the preview token comes from this panel's API, which is that app's API. With the other environment's app selected, **Rascunho** is disabled ("Rascunho só no ambiente deste admin") and the simulator shows the published app; going back to the panel's own app restores the mode chosen before.
@@ -167,7 +167,7 @@ lib/
 │   │   └── presentation/
 │   │       ├── cubits/  (simulator_cubit, simulator_state)
 │   │       └── views/
-│   │           ├── simulator_view.dart  # Frame, Produção | Dev and Rascunho | Publicado toggles, reload button
+│   │           ├── simulator_view.dart  # Frame, Produção | Dev and Rascunho | Publicado toggles, reload button, expired preview notice
 │   │           └── widgets/             # app_frame: iframe on web, placeholder in tests
 │   │
 │   └── home/                            # 🏠 Tabs, simulator and log out button
@@ -193,6 +193,7 @@ Otherwise the error shows under the field and nothing is sent. The API (`WebView
 ### `web/.htaccess`
 
 * Redirects HTTP to HTTPS (301, same host and path), except `/.well-known/`, so the hosting's certificate validation (AutoSSL) keeps working.
+* Sends `Cache-Control: no-cache` for the HTML (`/` and `index.html`, and any other `text/html` response) and for `flutter_bootstrap.js`, `flutter_service_worker.js`, `version.json` and `manifest.json`, so the browser always revalidates them (a 304 when unchanged) and never reuses a stale `index.html` with old headers (such as an old CSP); the other assets keep the default caching.
 * Blocks downloading `.ftp-deploy-sync-state.json` (the FTP deploy state file) and turns off directory listings.
 * Sends these headers:
 
@@ -221,6 +222,7 @@ The app side must allow it too: the `rppay` app's CSP has `frame-ancestors 'self
 | `web` | Simulator iframe |
 | `pointer_interceptor` | Keeps dialogs clickable on top of the iframe |
 | `bloc_test` | Cubit tests |
+| `fake_async` | Fake clock in the simulator token expiry tests |
 | Claude Code | Development support with AI |
 
 **Flutter:** `3.44` · **Dart SDK:** `^3.12.0`
@@ -273,13 +275,14 @@ flutter analyze
 flutter test
 ```
 
-There are 72 tests, in `test/`, mirroring the structure of `lib/`:
+There are 80 tests, in `test/`, mirroring the structure of `lib/`:
 
 * `core/crud/crud_cubit_test.dart` (including delete, publish and discard of drafts), `core/network/api_client_test.dart` and `core/constants/web_view_hosts_test.dart`
 * `core/widgets/draft_diff_test.dart`: status chips, diff of a changed, a new and a deleted item, publish dialog (loading, closing, error)
 * `features/auth/presentation/cubits/auth_cubit_test.dart`
 * `features/menus/data/models/menu_model_test.dart` and `features/drawer_items/data/models/drawer_item_model_test.dart`
-* `features/simulator/presentation/cubits/simulator_cubit_test.dart`: draft and published modes, token reuse and automatic refresh, errors; Produção | Dev switch (other environment only published, mode restored on the way back, dev panel) and how `SimulatorApps` reads the `--dart-define`s
+* `features/simulator/presentation/cubits/simulator_cubit_test.dart`: draft and published modes, token reuse, expiry with a fake clock (time passing never fetches a token nor reloads; it only marks the draft as expired, and reloading gets a new token), errors; Produção | Dev switch (other environment only published, mode restored on the way back, dev panel) and how `SimulatorApps` reads the `--dart-define`s
+* `features/simulator/presentation/views/simulator_view_test.dart`: the expired preview notice appears only after the token expires (Rascunho only, the app is not reloaded), and both its button and the reload arrow clear it with a new token
 * `features/drafts_flow_test.dart`: publish, discard and undo deletion through the lists, against a fake API
 * `widget_test.dart`: login, menu and side menu lists, webview url check in both forms (local error without calling the API, and the API's 422 under the field); simulator (Rascunho | Publicado and Produção | Dev toggles, Rascunho disabled in the other environment) and next to the lists on a wide screen
 
@@ -311,7 +314,7 @@ The `.github/workflows/main.yaml` workflow runs on push and pull request to `mai
 
 Secrets and variables set in the environment override the repository ones. Without the variables, the production addresses are used; a `development` deploy without them fails, so it never points at the production API.
 
-Each panel origin (`https://admin.rppay.ronipaschoal.com.br`, `https://dev.admin.rppay.ronipaschoal.com.br`) must be in the `ADMIN_ORIGINS` secret of its `rppay_api` deployment, and the first admin is created through the API's `/admin/setup` route (see the [`rppay_api`](https://github.com/ronipaschoal/rppay_api#first-deployment) README).
+Each environment has its own API and **its own database**, so the admins, the drafts and the published items of the production panel and the dev panel are separate (the API deploy applies the database migrations of each environment on its own). Each panel origin (`https://admin.rppay.ronipaschoal.com.br`, `https://dev.admin.rppay.ronipaschoal.com.br`) must be in the `ADMIN_ORIGINS` secret of its `rppay_api` deployment, and the first admin is created through the API's `/admin/setup` route (see the [`rppay_api`](https://github.com/ronipaschoal/rppay_api#first-deployment) README).
 
 ## 📌 Status
 

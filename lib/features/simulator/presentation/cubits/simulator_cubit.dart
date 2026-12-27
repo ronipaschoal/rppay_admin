@@ -2,28 +2,25 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/entities/preview_token_entity.dart';
-import '../../domain/entities/simulator_apps.dart';
 import '../../domain/repositories/preview_repository.dart';
 import 'simulator_state.dart';
 
 /// Controla o que o simulador carrega e quando recarrega o app.
 ///
-/// Começa no app do ambiente deste admin ([SimulatorApps.home]) e pode
-/// trocar para o do outro ambiente ([setEnv]). No modo rascunho, gera um
-/// token de pré-visualização e carrega `appUrl?preview=<token>`.
+/// Mostra sempre o app do ambiente deste admin ([appUrl]). No modo
+/// rascunho, gera um token de pré-visualização e carrega
+/// `appUrl?preview=<token>`.
 ///
-/// Só recarrega por ação de quem usa o admin ([reload], [setMode],
-/// [setEnv]), nunca sozinho, para não reiniciar o app no meio de uma
+/// Só recarrega por ação de quem usa o admin ([reload], [setMode]), nunca
+/// sozinho, para não reiniciar o app no meio de uma
 /// navegação. Quando o token vence, o estado passa a
 /// [SimulatorState.expired] (o simulador mostra um aviso), sem gerar outro
 /// token nem recarregar; o próximo carregamento gera um token novo.
-///
-/// O rascunho só existe no app deste ambiente (o token vem da API deste
-/// admin): no outro, o simulador mostra o publicado, e volta ao modo
-/// escolhido antes quando o app deste ambiente é selecionado de novo.
 class SimulatorCubit extends Cubit<SimulatorState> {
   final PreviewRepository repository;
-  final SimulatorApps apps;
+
+  /// O app deste ambiente (o da mesma API deste admin).
+  final String appUrl;
 
   /// Um token que vence em menos que isto não é reaproveitado: o próximo
   /// carregamento gera outro.
@@ -33,73 +30,41 @@ class SimulatorCubit extends Cubit<SimulatorState> {
   PreviewTokenEntity? _token;
   Timer? _expiryTimer;
 
-  /// Modo escolhido para o app deste ambiente.
-  SimulatorMode _homeMode = SimulatorMode.draft;
-
   SimulatorCubit({
     required this.repository,
-    required this.apps,
+    required this.appUrl,
     this.refreshBefore = const Duration(minutes: 5),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now,
-       super(SimulatorState(env: apps.home));
-
-  /// Se o app mostrado pode estar em rascunho.
-  bool get draftAvailable => apps.draftAvailable(state.env);
+       super(const SimulatorState());
 
   /// Primeiro carregamento, no modo atual.
-  Future<void> start() => _load(state.env, state.mode);
+  Future<void> start() => _load(state.mode);
 
-  Future<void> reload() => _load(state.env, state.mode);
+  Future<void> reload() => _load(state.mode);
 
-  /// Troca o modo; o rascunho é ignorado fora do app deste ambiente.
   Future<void> setMode(SimulatorMode mode) async {
-    if (mode == state.mode) return;
-    if (mode == SimulatorMode.draft && !draftAvailable) return;
-    _homeMode = mode;
-    await _load(state.env, mode);
+    if (mode != state.mode) await _load(mode);
   }
 
-  /// Troca o app mostrado (produção ou dev).
-  Future<void> setEnv(AppEnvironment env) async {
-    if (env == state.env) return;
-    await _load(
-      env,
-      apps.draftAvailable(env) ? _homeMode : SimulatorMode.published,
-    );
-  }
-
-  Future<void> _load(AppEnvironment env, SimulatorMode mode) async {
+  Future<void> _load(SimulatorMode mode) async {
     final version = state.version + 1;
     if (mode == SimulatorMode.published) {
-      emit(
-        SimulatorState(
-          env: env,
-          mode: mode,
-          version: version,
-          url: apps.urlOf(env),
-        ),
-      );
+      emit(SimulatorState(mode: mode, version: version, url: appUrl));
       return;
     }
-    emit(SimulatorState(env: env, mode: mode, version: state.version));
-    bool stale() => isClosed || state.mode != mode || state.env != env;
+    emit(SimulatorState(mode: mode, version: state.version));
+    bool stale() => isClosed || state.mode != mode;
     try {
       final token = await _validToken();
       if (stale()) return;
       emit(
-        SimulatorState(
-          env: env,
-          mode: mode,
-          version: version,
-          url: previewUrl(token),
-        ),
+        SimulatorState(mode: mode, version: version, url: previewUrl(token)),
       );
     } catch (e) {
       if (stale()) return;
       emit(
         SimulatorState(
-          env: env,
           mode: mode,
           version: state.version,
           error: 'Não foi possível abrir o rascunho: $e',
@@ -108,9 +73,9 @@ class SimulatorCubit extends Cubit<SimulatorState> {
     }
   }
 
-  /// O app deste ambiente com `preview=<token>` na query.
+  /// [appUrl] com `preview=<token>` na query.
   String previewUrl(PreviewTokenEntity token) {
-    final uri = Uri.parse(apps.urlOf(apps.home));
+    final uri = Uri.parse(appUrl);
     return uri
         .replace(
           queryParameters: {...uri.queryParameters, 'preview': token.token},
@@ -145,7 +110,6 @@ class SimulatorCubit extends Cubit<SimulatorState> {
       if (current.mode == SimulatorMode.draft && current.url != null) {
         emit(
           SimulatorState(
-            env: current.env,
             mode: current.mode,
             version: current.version,
             url: current.url,

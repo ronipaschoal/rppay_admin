@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rppay_admin/features/simulator/domain/entities/preview_token_entity.dart';
-import 'package:rppay_admin/features/simulator/domain/entities/simulator_apps.dart';
 import 'package:rppay_admin/features/simulator/domain/repositories/preview_repository.dart';
 import 'package:rppay_admin/features/simulator/presentation/cubits/simulator_cubit.dart';
+import 'package:rppay_admin/features/simulator/presentation/cubits/simulator_state.dart';
 import 'package:rppay_admin/features/simulator/presentation/views/simulator_view.dart';
 
 /// Relógio que o teste avança junto com o tempo falso do [WidgetTester].
@@ -37,11 +37,7 @@ void main() {
           body: BlocProvider(
             create: (_) => SimulatorCubit(
               repository: repository,
-              apps: const SimulatorApps(
-                home: AppEnvironment.production,
-                productionUrl: appUrl,
-                developmentUrl: 'https://dev.app.example.com',
-              ),
+              appUrl: appUrl,
               now: () => _now,
             )..start(),
             child: const SimulatorView(),
@@ -58,6 +54,29 @@ void main() {
     await tester.pump(duration);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('só alterna Rascunho | Publicado, sempre no app deste '
+      'ambiente', (tester) async {
+    await pumpSimulator(tester);
+    expect(find.text('Rascunho'), findsOneWidget);
+    expect(find.text('Publicado'), findsOneWidget);
+    // Sem o seletor Produção | Dev: o app de dev tem o seu próprio.
+    expect(find.text('Produção'), findsNothing);
+    expect(find.text('Dev'), findsNothing);
+    expect(find.byType(SegmentedButton<SimulatorMode>), findsOneWidget);
+    // E nenhum outro seletor além dele.
+    expect(
+      find.byWidgetPredicate((widget) => widget is SegmentedButton),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Publicado'));
+    await tester.pumpAndSettle();
+    expect(find.text(appUrl), findsOneWidget);
+    await tester.tap(find.text('Rascunho'));
+    await tester.pumpAndSettle();
+    expect(find.text('$appUrl?preview=t1'), findsOneWidget);
+  });
 
   testWidgets('o tempo passar não recarrega; vencido, mostra o aviso', (
     tester,
